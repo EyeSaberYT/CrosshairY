@@ -44,7 +44,7 @@ internal static class StartupManager
             {
                 var path = ExePath();
                 if (string.IsNullOrEmpty(path)) return;
-                key.SetValue(ValueName, "\"" + path + "\"");
+                key.SetValue(ValueName, "\"" + path + "\" --hidden");
             }
             else
             {

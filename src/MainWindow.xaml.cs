@@ -33,11 +33,8 @@ public partial class MainWindow : Window
 
     private CrosshairOverlay? _crOverlay;
 
-    public const string Version = "1.0.8";
-    private string? _updateExeUrl;
+    public const string Version = "1.1.0";
     private string? _updateHtmlUrl;
-    private long    _updateExeSize;
-    private bool    _updateBusy;
 
     private string   _builderColor    = "#ffffff";
     private int      _builderSize     = 15;
@@ -58,51 +55,56 @@ public partial class MainWindow : Window
 
     private string? _activeCustomName;
 
+    // Set CROSSHAIRY_DATA to try things out without touching your real settings.
     private static readonly string AppDir =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CrosshairY");
+        Environment.GetEnvironmentVariable("CROSSHAIRY_DATA") is { Length: > 0 } custom
+            ? custom
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CrosshairY");
 
     private static readonly string ProfilesDir =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CrosshairY", "Configs");
+        Path.Combine(AppDir, "Configs");
 
     private static readonly string LastUsedFile =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CrosshairY", "Configs", ".lastused");
+        Path.Combine(AppDir, "Configs", ".lastused");
 
-    private static readonly string LaunchesFile =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CrosshairY", "launches.dat");
+    private static readonly string CurrentFile = Path.Combine(AppDir, "current.json");
+
+    private bool             _ready;
+    private DispatcherTimer? _saveTimer;
 
     private static readonly string SettingsFile =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CrosshairY", "settings.dat");
+        Path.Combine(AppDir, "settings.dat");
 
     private static readonly string CustomTemplatesFile =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CrosshairY", "custom_crosshairs.json");
+        Path.Combine(AppDir, "custom_crosshairs.json");
 
     private static readonly string ImagesDir =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CrosshairY", "Images");
+        Path.Combine(AppDir, "Images");
 
     private static readonly (string id, string name)[] CrTemplates =
     {
         ("dot",              "Dot"),
         ("ring",             "Ring"),
         ("sq_dot",           "Square"),
-        ("thin_cross",       "Thin +"),
-        ("thick_cross",      "Thick +"),
-        ("cross_dot_c",      "Cross·"),
-        ("t_shape",          "T-Shape"),
-        ("cross_circle",     "Circle+"),
-        ("small_plus",       "S.Plus"),
-        ("large_plus",       "L.Plus"),
+        ("thin_cross",       "Thin cross"),
+        ("thick_cross",      "Thick cross"),
+        ("cross_dot_c",      "Cross + dot"),
+        ("t_shape",          "T-shape"),
+        ("cross_circle",     "Circle cross"),
+        ("small_plus",       "Small plus"),
+        ("large_plus",       "Large plus"),
         ("sniper",           "Sniper"),
-        ("x_cross",          "X Cross"),
-        ("x_dot",            "X·"),
+        ("x_cross",          "X"),
+        ("x_dot",            "X + dot"),
         ("inward_arrows",    "Arrows"),
         ("outward_chevrons", "Chevrons"),
         ("triangle",         "Triangle"),
         ("diamond",          "Diamond"),
-        ("dot_ring",         "Dot Ring"),
-        ("double_ring",      "2 Rings"),
-        ("plus_dot",         "Plus·"),
+        ("dot_ring",         "Dot + ring"),
+        ("double_ring",      "Two rings"),
+        ("plus_dot",         "Plus + dot"),
         ("brackets",         "Corners"),
-        ("x_thick",          "X Thick")
+        ("x_thick",          "Thick X")
     };
 
     private static readonly string[] CrColors =
@@ -156,9 +158,6 @@ public partial class MainWindow : Window
 
         Loaded += (_, _) =>
         {
-            _hook = new GlobalKeyboardHook();
-            _hook.KeyDown += OnGlobalKeyDown;
-
             if (OuterBorder != null)
             {
                 var clip = new RectangleGeometry { RadiusX = 0, RadiusY = 0, Rect = new Rect(0, 0, ActualWidth, ActualHeight) };
@@ -173,6 +172,7 @@ public partial class MainWindow : Window
             {
                 e.Cancel = true;
                 Hide();
+                (Application.Current as App)?.TellStillRunning();
             }
         };
 
@@ -182,20 +182,18 @@ public partial class MainWindow : Window
             _crOverlay?.Close();
         };
 
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
-        {
-            var windowFade = new DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(350)))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            };
-            windowFade.Completed += (_, _) =>
-            {
-                var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
-                t.Tick += (_, _) => { t.Stop(); StartTyping(); };
-                t.Start();
-            };
-            BeginAnimation(OpacityProperty, windowFade);
-        });
+        // Fit on small laptop screens.
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height - 20);
+        Width  = Math.Min(Width,  SystemParameters.WorkArea.Width - 20);
+    }
+
+    /// <summary>Set everything up without showing the window (used when starting with Windows).</summary>
+    internal void Start()
+    {
+        new WindowInteropHelper(this).EnsureHandle();
+        _hook = new GlobalKeyboardHook();
+        _hook.KeyDown += OnGlobalKeyDown;
+        StartApp();
     }
 
     private bool _forceClose = false;
@@ -223,189 +221,90 @@ public partial class MainWindow : Window
         ApplyCaptureAffinity();
     }
 
-    private void StartTyping()
+    private void StartApp()
     {
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-
-        var fadeIn = new DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(600))) { EasingFunction = ease };
-        AsciiText.BeginAnimation(OpacityProperty, fadeIn);
-
-        var scaleX = new DoubleAnimation(0.92, 1, new Duration(TimeSpan.FromMilliseconds(600))) { EasingFunction = ease };
-        var scaleY = new DoubleAnimation(0.92, 1, new Duration(TimeSpan.FromMilliseconds(600))) { EasingFunction = ease };
-        var st = (ScaleTransform)AsciiText.RenderTransform;
-        st.BeginAnimation(ScaleTransform.ScaleXProperty, scaleX);
-        st.BeginAnimation(ScaleTransform.ScaleYProperty, scaleY);
-
-        var lineExpand = new DoubleAnimation(0, 120, new Duration(TimeSpan.FromMilliseconds(500)))
-        {
-            BeginTime      = TimeSpan.FromMilliseconds(400),
-            EasingFunction = ease
-        };
-        AccentLine.BeginAnimation(FrameworkElement.WidthProperty, lineExpand);
-
-        var t2 = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1600) };
-        t2.Tick += (_, _) =>
-        {
-            t2.Stop();
-            StatusText.Text = "starting CrosshairY...";
-            var fade = new DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(400)))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            };
-            StatusText.BeginAnimation(OpacityProperty, fade);
-        };
-        t2.Start();
-
-        var t3 = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(3000) };
-        t3.Tick += (_, _) => { t3.Stop(); CheckAndShowSurvey(); };
-        t3.Start();
+        _crOverlay = new CrosshairOverlay();
+        _crOverlay.ImageDragged += OnImageDragged;
+        LoadSettings();
+        InitSettingsPanel();
+        InitGamesPanel();
+        SetupSmoothScroll(MainScrollViewer);
+        AnimateNavSelect(BtnCrosshairs);
+        LoadCurrent();
+        InitCrosshairsPanel();
+        InitBuilderPanel();
+        InitImagePanel();
+        InitKeybindsPanel();
+        UpdateMonitorButtons();
+        ApplyMonitorToOverlay();
+        VersionLabel.Text = $"v{Version}";
+        _ready = true;
+        UpdateSidebar();
+        _ = CheckForUpdatesAsync();
     }
 
-    private void CheckAndShowSurvey()
+    // What is on screen right now is kept here, so nobody has to save a profile
+    // just to get their crosshair back next time.
+    private void LoadCurrent()
     {
-        int launchCount   = IncrementLaunchCount(out var completedIds);
-        var pendingSurvey = GetPendingSurvey(launchCount, completedIds);
-
-        if (pendingSurvey.HasValue)
+        if (File.Exists(CurrentFile))
         {
-            var (surveyId, question, options) = pendingSurvey.Value;
-            var win = new SurveyWindow(question, options, launchCount) { Owner = this };
-            win.ShowDialog();
-            if (win.Submitted)
-                MarkSurveyCompleted(surveyId);
+            LoadProfile(CurrentFile, writeLastUsed: false);
+            return;
         }
-
-        TransitionToMain();
+        _s.CrTemplate = "thin_cross";
+        _s.CrColor    = "#33ff66";
+        _s.CrOutline  = true;
+        TryLoadLastUsed();
     }
 
-    private static int IncrementLaunchCount(out HashSet<string> completedIds)
+    private void SaveCurrentSoon()
     {
-        Directory.CreateDirectory(AppDir);
+        if (!_ready) return;
+        if (_saveTimer == null)
+        {
+            _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            _saveTimer.Tick += (_, _) => SaveCurrent();
+        }
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
 
-        int count    = 1;
-        completedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
+    internal void SaveCurrent()
+    {
+        _saveTimer?.Stop();
+        if (!_ready) return;
         try
         {
-            if (File.Exists(LaunchesFile))
-            {
-                var parts = File.ReadAllText(LaunchesFile).Split(',', StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length > 0 && int.TryParse(parts[0].Trim(), out int stored))
-                    count = stored + 1;
-                foreach (var part in parts.Skip(1))
-                    completedIds.Add(part.Trim());
-            }
-        }
-        catch { }
-
-        WriteLaunchesFile(count, completedIds);
-        return count;
-    }
-
-    private static void MarkSurveyCompleted(string surveyId)
-    {
-        try
-        {
-            int count = 1;
-            HashSet<string> completedIds;
-
-            if (File.Exists(LaunchesFile))
-            {
-                var parts = File.ReadAllText(LaunchesFile).Split(',', StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length > 0 && int.TryParse(parts[0].Trim(), out int stored))
-                    count = stored;
-                completedIds = new HashSet<string>(parts.Skip(1).Select(p => p.Trim()), StringComparer.OrdinalIgnoreCase);
-            }
-            else
-            {
-                completedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            }
-
-            completedIds.Add(surveyId);
-            WriteLaunchesFile(count, completedIds);
+            Directory.CreateDirectory(AppDir);
+            File.WriteAllText(CurrentFile, BuildProfileJson());
         }
         catch { }
     }
 
-    private static void WriteLaunchesFile(int count, HashSet<string> completedIds)
+    /// <summary>True the first time only.</summary>
+    internal bool ShouldShowTrayTip()
     {
-        try
-        {
-            var parts = new List<string> { count.ToString() };
-            parts.AddRange(completedIds);
-            File.WriteAllText(LaunchesFile, string.Join(",", parts));
-        }
-        catch { }
+        if (_s.TrayTipShown) return false;
+        _s.TrayTipShown = true;
+        SaveSettings();
+        return true;
     }
 
-    private static readonly (string id, string question, string[] options)[] Surveys =
-    {
-        (
-            "survey_3",
-            "How did you find us?",
-            new[] { "TikTok", "GitHub", "Discord", "Friend", "Website", "Other" }
-        ),
-        (
-            "survey_7",
-            "What game do you mainly use CrosshairY for?",
-            new[] { "Fortnite", "Blood Strike", "CS2", "Apex Legends", "Valorant", "Other" }
-        ),
-        (
-            "survey_15",
-            "What would you like to see added next?",
-            new[] { "More crosshair templates", "More customization", "Multiple profiles active at once", "Animated / reactive crosshair", "Other" }
-        ),
-        (
-            "survey_30",
-            "How would you rate CrosshairY?",
-            new[] { "1 star", "2 stars", "3 stars", "4 stars", "5 stars" }
-        )
-    };
+    private void Power_Click(object s, RoutedEventArgs e) => ToggleCrosshairOn();
 
-    private static readonly int[] SurveyTriggers = { 3, 7, 15, 30 };
-
-    private static (string id, string question, string[] options)? GetPendingSurvey(int launchCount, HashSet<string> completedIds)
+    private void UpdateSidebar()
     {
-        for (int i = 0; i < SurveyTriggers.Length; i++)
-            if (launchCount == SurveyTriggers[i] && !completedIds.Contains(Surveys[i].id))
-                return Surveys[i];
-        return null;
-    }
+        if (!_ready) return;
 
-    private void TransitionToMain()
-    {
-        var fade = new DoubleAnimation(1, 0, new Duration(TimeSpan.FromMilliseconds(350)))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
-        };
-        fade.Completed += (_, _) =>
-        {
-            StartupGrid.Visibility = Visibility.Collapsed;
-            MainGrid.Visibility    = Visibility.Visible;
-            MainGrid.Opacity       = 0;
-            var fadeIn = new DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(300)))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            };
-            MainGrid.BeginAnimation(OpacityProperty, fadeIn);
-            _crOverlay = new CrosshairOverlay();
-            _crOverlay.ImageDragged += OnImageDragged;
-            LoadSettings();
-            InitSettingsPanel();
-            InitGamesPanel();
-            SetupSmoothScroll(MainScrollViewer);
-            AnimateNavSelect(BtnCrosshairs);
-            TryLoadLastUsed();
-            InitCrosshairsPanel();
-            InitBuilderPanel();
-            InitImagePanel();
-            InitKeybindsPanel();
-            UpdateMonitorButtons();
-            ApplyMonitorToOverlay();
-            VersionLabel.Text = $" v{Version}";
-            _ = CheckForUpdatesAsync();
-        };
-        StartupGrid.BeginAnimation(OpacityProperty, fade);
+        PowerBtn.Content    = _crosshairOn ? "Crosshair is ON" : "Crosshair is OFF";
+        PowerBtn.Background = new SolidColorBrush(_crosshairOn ? Color.FromRgb(0x2e, 0xcc, 0x71) : Color.FromRgb(0x32, 0x3d, 0x4d));
+        PowerBtn.Foreground = new SolidColorBrush(_crosshairOn ? Color.FromRgb(0x06, 0x24, 0x12) : Colors.White);
+        PowerHint.Text      = string.IsNullOrEmpty(_s.ToggleKey)
+            ? "Set a show / hide key in Shortcuts"
+            : $"Press {DisplayKey(_s.ToggleKey)} in your game to show or hide it";
+
+        CrosshairOverlay.DrawPreview(PreviewCanvas, _s, ImageFullPath(_s.CrImagePath));
     }
 
     private void SetupSmoothScroll(ScrollViewer sv)
@@ -442,10 +341,10 @@ public partial class MainWindow : Window
 
     private void InitSettingsPanel()
     {
-        ProofKeyBtn.Content  = DisplayKey(_s.ProofKey);
-        CycleKeyBtn.Content  = string.IsNullOrEmpty(_s.CycleKey) ? "NONE" : DisplayKey(_s.CycleKey);
-        ToggleKeyBtn.Content = string.IsNullOrEmpty(_s.ToggleKey) ? "NONE" : DisplayKey(_s.ToggleKey);
-        FollowKeyBtn.Content = string.IsNullOrEmpty(_s.FollowKey) ? "NONE" : DisplayKey(_s.FollowKey);
+        ProofKeyBtn.Content  = string.IsNullOrEmpty(_s.ProofKey) ? "Not set" : DisplayKey(_s.ProofKey);
+        CycleKeyBtn.Content  = string.IsNullOrEmpty(_s.CycleKey) ? "Not set" : DisplayKey(_s.CycleKey);
+        ToggleKeyBtn.Content = string.IsNullOrEmpty(_s.ToggleKey) ? "Not set" : DisplayKey(_s.ToggleKey);
+        FollowKeyBtn.Content = string.IsNullOrEmpty(_s.FollowKey) ? "Not set" : DisplayKey(_s.FollowKey);
         UpdateNotifyToggle.IsChecked = _s.UpdateNotifications;
         StartupToggle.IsChecked = StartupManager.IsEnabled();
         UpdateLastCheckedLabel();
@@ -463,10 +362,10 @@ public partial class MainWindow : Window
         for (int i = 0; i < screens.Length; i++)
         {
             var b       = screens[i].Bounds;
-            var primary = screens[i].Primary ? "  (primary)" : "";
+            var primary = screens[i].Primary ? "  (main)" : "";
             var btn = new Button
             {
-                Content             = $"DISPLAY {i + 1}  ·  {b.Width}×{b.Height}{primary}",
+                Content             = $"Screen {i + 1}  ·  {b.Width}×{b.Height}{primary}",
                 Style               = (Style)FindResource("DarkBtn"),
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left,
@@ -496,8 +395,8 @@ public partial class MainWindow : Window
         {
             if (el is not Button btn || btn.Tag is not int idx) continue;
             bool sel = idx == _s.MonitorIndex;
-            btn.Background = new SolidColorBrush(sel ? Color.FromRgb(0x2a, 0x2a, 0x2a) : Color.FromRgb(0x14, 0x14, 0x14));
-            btn.Foreground = new SolidColorBrush(sel ? Color.FromRgb(0xf5, 0xf5, 0xf5) : Color.FromRgb(0x8a, 0x8a, 0x8a));
+            btn.Background = new SolidColorBrush(sel ? Color.FromRgb(0x40, 0x50, 0x6a) : Color.FromRgb(0x24, 0x2c, 0x38));
+            btn.Foreground = new SolidColorBrush(sel ? Color.FromRgb(0xf5, 0xf5, 0xf5) : Color.FromRgb(0xd3, 0xd9, 0xe2));
         }
     }
 
@@ -537,22 +436,26 @@ public partial class MainWindow : Window
         CrPosYBox.Text              = _s.CrOffsetY.ToString();
     }
 
+    // Small pictures are drawn large and without an outline so the shape is easy to see.
+    private static double ThumbScale(string template, double box) =>
+        template == "sniper" ? box / 128.0 : box / 50.0;
+
     private UIElement BuildTemplateTile(string id, string name)
     {
         var canvas = new Canvas
         {
             Width      = 64,
             Height     = 64,
-            Background = new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x14))
+            Background = new SolidColorBrush(Color.FromRgb(0x24, 0x2c, 0x38))
         };
-        CrDraw.Draw(canvas, 32, 32, 0.5, _s.CrColor, _s.CrOutline, _s.CrOutlineSize, id);
+        CrDraw.Draw(canvas, 32, 32, ThumbScale(id, 64), _s.CrColor, false, 0, id);
 
         var label = new TextBlock
         {
             Text                = name,
-            FontFamily          = (FontFamily)FindResource("IBMPlexMono"),
-            FontSize            = 8,
-            Foreground          = new SolidColorBrush(Color.FromRgb(0x78, 0x78, 0x78)),
+            FontFamily          = (FontFamily)FindResource("BodyFont"),
+            FontSize            = 11,
+            Foreground          = new SolidColorBrush(Color.FromRgb(0xa7, 0xb1, 0xc0)),
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
             Margin              = new Thickness(0, 4, 0, 0)
         };
@@ -563,11 +466,12 @@ public partial class MainWindow : Window
 
         var border = new Border
         {
-            Width           = 74,
-            Height          = 88,
+            Width           = 88,
+            Height          = 98,
+            CornerRadius    = new CornerRadius(8),
             Padding         = new Thickness(4),
             BorderThickness = new Thickness(1),
-            BorderBrush     = new SolidColorBrush(Color.FromRgb(0x1e, 0x1e, 0x1e)),
+            BorderBrush     = new SolidColorBrush(Color.FromRgb(0x32, 0x3d, 0x4d)),
             Margin          = new Thickness(0, 0, 6, 6),
             Cursor          = Cursors.Hand,
             Tag             = id,
@@ -576,7 +480,8 @@ public partial class MainWindow : Window
 
         border.MouseLeftButtonDown += (_, _) =>
         {
-            _s.CrTemplate = _s.CrTemplate == id ? "" : id;
+            _s.CrTemplate = id;
+            if (!_crosshairOn) _crosshairOn = true;
             _activeCustomName = null;
             UpdateTemplateTileSelection();
             InitCustomTemplatesPanel();
@@ -595,9 +500,11 @@ public partial class MainWindow : Window
 
         var border = new Border
         {
-            Width           = 24,
-            Height          = 24,
+            Width           = 30,
+            Height          = 30,
+            ToolTip         = hex,
             Margin          = new Thickness(0, 0, 6, 0),
+            CornerRadius    = new CornerRadius(6),
             BorderThickness = new Thickness(2),
             BorderBrush     = new SolidColorBrush(Colors.Transparent),
             Background      = new SolidColorBrush(col),
@@ -621,8 +528,8 @@ public partial class MainWindow : Window
         foreach (UIElement el in CrTemplatePanel.Children)
             if (el is Border b)
                 b.BorderBrush = b.Tag as string == _s.CrTemplate
-                    ? new SolidColorBrush(Color.FromRgb(0xf5, 0xf5, 0xf5))
-                    : new SolidColorBrush(Color.FromRgb(0x1e, 0x1e, 0x1e));
+                    ? new SolidColorBrush(Color.FromRgb(0x2e, 0xcc, 0x71))
+                    : new SolidColorBrush(Color.FromRgb(0x32, 0x3d, 0x4d));
     }
 
     private void UpdateColorSwatchSelection()
@@ -638,7 +545,7 @@ public partial class MainWindow : Window
     {
         foreach (UIElement el in CrTemplatePanel.Children)
             if (el is Border b && b.Child is StackPanel sp && sp.Children.Count > 0 && sp.Children[0] is Canvas canvas)
-                CrDraw.Draw(canvas, 32, 32, 0.5, _s.CrColor, _s.CrOutline, _s.CrOutlineSize, b.Tag as string ?? "");
+                CrDraw.Draw(canvas, 32, 32, ThumbScale(b.Tag as string ?? "", 64), _s.CrColor, false, 0, b.Tag as string ?? "");
     }
 
     private List<CustomTemplate> LoadCustomTemplates()
@@ -681,7 +588,7 @@ public partial class MainWindow : Window
         if (s is Button btn)
         {
             var prev = btn.Content;
-            btn.Content = "SAVED!";
+            btn.Content = "Saved!";
             var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1400) };
             t.Tick += (_, _) => { t.Stop(); btn.Content = prev; };
             t.Start();
@@ -706,19 +613,19 @@ public partial class MainWindow : Window
         {
             Width      = 64,
             Height     = 64,
-            Background = new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x14))
+            Background = new SolidColorBrush(Color.FromRgb(0x24, 0x2c, 0x38))
         };
         DrawCustomPreview(canvas, t.pixels, t.size, 64);
 
         var label = new TextBlock
         {
             Text                = t.name,
-            FontFamily          = (FontFamily)FindResource("IBMPlexMono"),
-            FontSize            = 8,
-            Foreground          = new SolidColorBrush(Color.FromRgb(0x78, 0x78, 0x78)),
+            FontFamily          = (FontFamily)FindResource("BodyFont"),
+            FontSize            = 11,
+            Foreground          = new SolidColorBrush(Color.FromRgb(0xa7, 0xb1, 0xc0)),
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
             Margin              = new Thickness(0, 4, 0, 0),
-            MaxWidth            = 70,
+            MaxWidth            = 78,
             TextTrimming        = TextTrimming.CharacterEllipsis
         };
 
@@ -732,10 +639,10 @@ public partial class MainWindow : Window
             Width               = 16,
             Height              = 16,
             Padding             = new Thickness(0),
-            FontFamily          = (FontFamily)FindResource("IBMPlexMono"),
-            FontSize            = 11,
-            Foreground          = new SolidColorBrush(Color.FromRgb(0x8a, 0x8a, 0x8a)),
-            Background          = new SolidColorBrush(Color.FromRgb(0x1e, 0x1e, 0x1e)),
+            FontFamily          = (FontFamily)FindResource("BodyFont"),
+            FontSize            = 13,
+            Foreground          = new SolidColorBrush(Color.FromRgb(0xd3, 0xd9, 0xe2)),
+            Background          = new SolidColorBrush(Color.FromRgb(0x32, 0x3d, 0x4d)),
             BorderThickness     = new Thickness(0),
             Cursor              = Cursors.Hand,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
@@ -750,13 +657,14 @@ public partial class MainWindow : Window
 
         var border = new Border
         {
-            Width           = 74,
-            Height          = 88,
+            Width           = 88,
+            Height          = 98,
+            CornerRadius    = new CornerRadius(8),
             Padding         = new Thickness(4),
             BorderThickness = new Thickness(1),
             BorderBrush     = new SolidColorBrush(_activeCustomName == t.name
                 ? Color.FromRgb(0xf5, 0xf5, 0xf5)
-                : Color.FromRgb(0x1e, 0x1e, 0x1e)),
+                : Color.FromRgb(0x32, 0x3d, 0x4d)),
             Margin          = new Thickness(0, 0, 6, 6),
             Cursor          = Cursors.Hand,
             Child           = grid
@@ -830,13 +738,20 @@ public partial class MainWindow : Window
 
     private void RefreshCrosshairOverlay()
     {
+        RefreshOverlayWindow();
+        UpdateSidebar();
+        SaveCurrentSoon();
+    }
+
+    private void RefreshOverlayWindow()
+    {
         if (_dragMode && (!_crosshairOn || string.IsNullOrEmpty(_s.CrTemplate) || _s.CrFollowCursor))
         {
             _dragMode = false;
             _crOverlay?.SetDragMode(false);
             if (DragModeBtn != null)
             {
-                DragModeBtn.Content = "DRAG TO POSITION";
+                DragModeBtn.Content = "Drag it into place";
                 DragModeBtn.Background = (Brush)FindResource("BgBtn");
             }
         }
@@ -973,7 +888,7 @@ public partial class MainWindow : Window
         if (manual)
         {
             UpdateCheckNowBtn.IsEnabled = false;
-            UpdateCheckNowBtn.Content   = "CHECKING…";
+            UpdateCheckNowBtn.Content   = "Checking…";
         }
 
         var rel = await Updater.GetLatestAsync();
@@ -985,20 +900,18 @@ public partial class MainWindow : Window
         if (manual)
         {
             UpdateCheckNowBtn.IsEnabled = true;
-            UpdateCheckNowBtn.Content   = "CHECK NOW";
+            UpdateCheckNowBtn.Content   = "Check now";
         }
 
         if (rel == null)
         {
-            if (manual && UpdateCheckStatus != null) UpdateCheckStatus.Text = "Check failed — try again later";
+            if (manual && UpdateCheckStatus != null) UpdateCheckStatus.Text = "No updates found right now";
             return;
         }
 
         if (Updater.IsNewer(Version, rel.Tag))
         {
-            _updateExeUrl  = rel.ExeUrl;
             _updateHtmlUrl = rel.HtmlUrl;
-            _updateExeSize = rel.ExeSize;
             ShowUpdateToast(rel.Tag);
         }
         else if (manual && UpdateCheckStatus != null)
@@ -1023,10 +936,7 @@ public partial class MainWindow : Window
     private void ShowUpdateToast(string tag)
     {
         var v = tag.TrimStart('v', 'V');
-        UpdateToastText.Text        = $"Version {v} is ready to install.";
-        UpdateDownloadBtn.Content   = string.IsNullOrEmpty(_updateExeUrl) ? "VIEW RELEASE" : "DOWNLOAD & INSTALL";
-        UpdateDownloadBtn.IsEnabled = true;
-        UpdateDismissBtn.IsEnabled  = true;
+        UpdateToastText.Text        = $"Version {v} is available.";
         UpdateToast.Visibility      = Visibility.Visible;
 
         var fade  = new DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(280))) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
@@ -1048,36 +958,11 @@ public partial class MainWindow : Window
 
     private void UpdateDismiss_Click(object s, RoutedEventArgs e) => HideUpdateToast();
 
-    private async void UpdateDownload_Click(object s, RoutedEventArgs e)
+    private void UpdateDownload_Click(object s, RoutedEventArgs e)
     {
-        if (_updateBusy) return;
-
-        if (string.IsNullOrEmpty(_updateExeUrl))
-        {
-            if (!string.IsNullOrEmpty(_updateHtmlUrl))
-                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_updateHtmlUrl) { UseShellExecute = true }); } catch { }
-            return;
-        }
-
-        _updateBusy                 = true;
-        UpdateDownloadBtn.IsEnabled = false;
-        UpdateDismissBtn.IsEnabled  = false;
-        UpdateDownloadBtn.Content   = "DOWNLOADING…";
-
-        var path = await Updater.DownloadAsync(_updateExeUrl, _updateExeSize);
-
-        if (path != null && Updater.LaunchSwapAndExit(path))
-        {
-            UpdateDownloadBtn.Content = "RESTARTING…";
-            PrepareForExit();
-            Application.Current.Shutdown(0);
-            return;
-        }
-
-        UpdateDownloadBtn.Content   = "FAILED — RETRY";
-        UpdateDownloadBtn.IsEnabled = true;
-        UpdateDismissBtn.IsEnabled  = true;
-        _updateBusy                 = false;
+        if (string.IsNullOrEmpty(_updateHtmlUrl)) return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_updateHtmlUrl) { UseShellExecute = true }); } catch { }
+        HideUpdateToast();
     }
 
     private static readonly Random _rng = new();
@@ -1274,67 +1159,22 @@ public partial class MainWindow : Window
 
     private void Close_Click(object s, RoutedEventArgs e)
     {
-        PlayGoodbyeAndShutdown();
-    }
-
-    private void PlayGoodbyeAndShutdown()
-    {
-        GoodbyeOverlay.Visibility = Visibility.Visible;
-
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-
-        var overlayFade = new DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(300))) { EasingFunction = ease };
-        GoodbyeOverlay.BeginAnimation(OpacityProperty, overlayFade);
-
-        var textFade = new DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(600))) { EasingFunction = ease };
-        GoodbyeText.BeginAnimation(OpacityProperty, textFade);
-
-        var st = (ScaleTransform)GoodbyeText.RenderTransform;
-        st.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.92, 1, new Duration(TimeSpan.FromMilliseconds(600))) { EasingFunction = ease });
-        st.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.92, 1, new Duration(TimeSpan.FromMilliseconds(600))) { EasingFunction = ease });
-
-        var lineExpand = new DoubleAnimation(0, 120, new Duration(TimeSpan.FromMilliseconds(500)))
-        {
-            BeginTime      = TimeSpan.FromMilliseconds(400),
-            EasingFunction = ease
-        };
-        GoodbyeLine.BeginAnimation(FrameworkElement.WidthProperty, lineExpand);
-
-        var subFade = new DoubleAnimation(0, 1, new Duration(TimeSpan.FromMilliseconds(400)))
-        {
-            BeginTime      = TimeSpan.FromMilliseconds(800),
-            EasingFunction = ease
-        };
-        GoodbyeSubText.BeginAnimation(OpacityProperty, subFade);
-
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2800) };
-        timer.Tick += (_, _) =>
-        {
-            timer.Stop();
-            var fadeOut = new DoubleAnimation(1, 0, new Duration(TimeSpan.FromMilliseconds(350))) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
-            fadeOut.Completed += (_, _) =>
-            {
-                _forceClose = true;
-                Application.Current.Shutdown();
-            };
-            BeginAnimation(OpacityProperty, fadeOut);
-        };
-        timer.Start();
+        Close();
     }
 
     private void AnimateNavSelect(Button activate)
     {
         if (_activeNavBtn != null && _activeNavBtn != activate)
         {
-            var offBrush = new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x14));
+            var offBrush = new SolidColorBrush(Color.FromRgb(0x24, 0x2c, 0x38));
             _activeNavBtn.Background = offBrush;
             offBrush.BeginAnimation(SolidColorBrush.ColorProperty,
-                new ColorAnimation(Color.FromRgb(0x14, 0x14, 0x14), Colors.Transparent, new Duration(TimeSpan.FromMilliseconds(200)))
+                new ColorAnimation(Color.FromRgb(0x24, 0x2c, 0x38), Colors.Transparent, new Duration(TimeSpan.FromMilliseconds(200)))
                 { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-            _activeNavBtn.Foreground      = new SolidColorBrush(Color.FromRgb(0x78, 0x78, 0x78));
+            _activeNavBtn.Foreground      = new SolidColorBrush(Color.FromRgb(0xa7, 0xb1, 0xc0));
             _activeNavBtn.BorderThickness = new Thickness(0);
         }
-        activate.Background      = new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x14));
+        activate.Background      = new SolidColorBrush(Color.FromRgb(0x24, 0x2c, 0x38));
         activate.Foreground      = new SolidColorBrush(Color.FromRgb(0xf5, 0xf5, 0xf5));
         activate.BorderBrush     = new SolidColorBrush(Color.FromRgb(0xf5, 0xf5, 0xf5));
         activate.BorderThickness = new Thickness(2, 0, 0, 0);
@@ -1429,7 +1269,7 @@ public partial class MainWindow : Window
         _bindingMode     = true;
         _bindingCallback = callback;
         _bindingBtn      = btn;
-        btn.Content      = "...";
+        btn.Content      = "Press a key…";
         btn.Background   = (Brush)FindResource("Red");
     }
 
@@ -1443,7 +1283,7 @@ public partial class MainWindow : Window
         _bindingCallback?.Invoke(value);
         if (_bindingBtn is { } b)
         {
-            b.Content    = unbind ? "NONE" : DisplayKey(value);
+            b.Content    = unbind ? "Not set" : DisplayKey(value);
             b.Background = (Brush)FindResource("BgBtn");
         }
         _bindingMode     = false;
@@ -1453,7 +1293,7 @@ public partial class MainWindow : Window
 
     private void ProofKeyBtn_Click(object s, RoutedEventArgs e)  => StartBinding(ProofKeyBtn,  k => { _s.ProofKey  = k; SaveSettings(); });
     private void CycleKeyBtn_Click(object s, RoutedEventArgs e)  => StartBinding(CycleKeyBtn,  k => { _s.CycleKey  = k; SaveSettings(); });
-    private void ToggleKeyBtn_Click(object s, RoutedEventArgs e) => StartBinding(ToggleKeyBtn, k => { _s.ToggleKey = k; SaveSettings(); });
+    private void ToggleKeyBtn_Click(object s, RoutedEventArgs e) => StartBinding(ToggleKeyBtn, k => { _s.ToggleKey = k; SaveSettings(); UpdateSidebar(); });
     private void FollowKeyBtn_Click(object s, RoutedEventArgs e) => StartBinding(FollowKeyBtn, k => { _s.FollowKey = k; SaveSettings(); });
 
     private void OnGlobalKeyDown(string key)
@@ -1470,7 +1310,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (key == _s.ProofKey)
+        if (!string.IsNullOrEmpty(_s.ProofKey) && key == _s.ProofKey)
             Dispatcher.Invoke(ToggleCaptureHide);
 
         if (!string.IsNullOrEmpty(_s.CycleKey) && key == _s.CycleKey)
@@ -1581,10 +1421,10 @@ public partial class MainWindow : Window
         {
             ProfileListPanel.Children.Add(new TextBlock
             {
-                Text         = "No configs found. Save one or drop a .json file into the folder.",
-                FontFamily   = (FontFamily)FindResource("IBMPlexMono"),
-                FontSize     = 9,
-                Foreground   = new SolidColorBrush(Color.FromRgb(0x78, 0x78, 0x78)),
+                Text         = "Nothing saved yet. Type a name above and click Save.",
+                FontFamily   = (FontFamily)FindResource("BodyFont"),
+                FontSize     = 12,
+                Foreground   = new SolidColorBrush(Color.FromRgb(0xa7, 0xb1, 0xc0)),
                 TextWrapping = TextWrapping.Wrap,
                 Margin       = new Thickness(0, 4, 0, 4)
             });
@@ -1603,12 +1443,12 @@ public partial class MainWindow : Window
             var nameBlock = new TextBlock
             {
                 Text              = isActive ? name + " ●" : name,
-                FontFamily        = (FontFamily)FindResource("IBMPlexMono"),
-                FontSize          = 11,
+                FontFamily        = (FontFamily)FindResource("BodyFont"),
+                FontSize          = 13,
                 FontWeight        = FontWeights.Bold,
                 Foreground        = new SolidColorBrush(isActive
                     ? Color.FromRgb(0xf5, 0xf5, 0xf5)
-                    : Color.FromRgb(0x8a, 0x8a, 0x8a)),
+                    : Color.FromRgb(0xd3, 0xd9, 0xe2)),
                 VerticalAlignment = System.Windows.VerticalAlignment.Center
             };
 
@@ -1616,20 +1456,20 @@ public partial class MainWindow : Window
 
             var thumb = BuildProfileThumb(path);
 
-            var loadBtn = new Button { Content = "LOAD", Style = (Style)FindResource("DarkBtn"), Width = 52, Tag = path };
+            var loadBtn = new Button { Content = "Use", Style = (Style)FindResource("DarkBtn"), Width = 60, Tag = path };
             loadBtn.Click += (_, _) => { LoadProfile(path); LoadProfileList(); };
 
-            var saveBtn = new Button { Content = "SAVE", Style = (Style)FindResource("DarkBtn"), Width = 52, Margin = new Thickness(6, 0, 0, 0), Tag = path };
+            var saveBtn = new Button { Content = "Update", Style = (Style)FindResource("DarkBtn"), Width = 72, Margin = new Thickness(6, 0, 0, 0), Tag = path };
             saveBtn.Click += (_, _) =>
             {
                 File.WriteAllText(path, BuildProfileJson(), System.Text.Encoding.UTF8);
                 LoadProfileList();
             };
 
-            var dupBtn = new Button { Content = "DUP", Style = (Style)FindResource("DarkBtn"), Width = 46, Margin = new Thickness(6, 0, 0, 0), Tag = path };
+            var dupBtn = new Button { Content = "Copy", Style = (Style)FindResource("DarkBtn"), Width = 60, Margin = new Thickness(6, 0, 0, 0), Tag = path };
             dupBtn.Click += (_, _) => DuplicateProfile(path);
 
-            var deleteBtn = new Button { Content = "DEL", Style = (Style)FindResource("DarkBtn"), Width = 44, Margin = new Thickness(6, 0, 0, 0), Tag = path };
+            var deleteBtn = new Button { Content = "Delete", Style = (Style)FindResource("DarkBtn"), Width = 66, Margin = new Thickness(6, 0, 0, 0), Tag = path };
             deleteBtn.Click += (_, _) => { try { File.Delete(path); } catch { } LoadProfileList(); };
 
             var row = new Grid { Margin = new Thickness(0, 0, 0, 6) };
@@ -1654,9 +1494,9 @@ public partial class MainWindow : Window
 
             ProfileListPanel.Children.Add(new Border
             {
-                BorderBrush     = new SolidColorBrush(Color.FromRgb(0x1e, 0x1e, 0x1e)),
+                BorderBrush     = new SolidColorBrush(Color.FromRgb(0x32, 0x3d, 0x4d)),
                 BorderThickness = new Thickness(1),
-                Background      = new SolidColorBrush(Color.FromRgb(0x0a, 0x0a, 0x0a)),
+                Background      = new SolidColorBrush(Color.FromRgb(0x12, 0x16, 0x1d)),
                 Padding         = new Thickness(12, 10, 12, 10),
                 Margin          = new Thickness(0, 0, 0, 6),
                 Child           = row
@@ -1667,8 +1507,7 @@ public partial class MainWindow : Window
     private UIElement BuildProfileThumb(string path)
     {
         string template = "", color = "#ffffff", imagePath = "";
-        bool   outline = false;
-        int    outlineSize = 1, gap = 3, builderSize = 15;
+        int    gap = 3, builderSize = 15;
         var    pixels = new List<string>();
 
         try
@@ -1678,9 +1517,7 @@ public partial class MainWindow : Window
             if (r.TryGetProp("cr_template", out var v)) template = v;
             if (r.TryGetProp("cr_color",    out v))     color    = v;
             if (r.TryGetProp("cr_image_path", out v))   imagePath = v;
-            if (r.TryGetProperty("cr_outline",      out var jv) && jv.ValueKind == JsonValueKind.True) outline = true;
-            if (r.TryGetProperty("cr_outline_size", out jv) && jv.TryGetInt32(out var i)) outlineSize = i;
-            if (r.TryGetProperty("cr_gap",          out jv) && jv.TryGetInt32(out i))     gap         = i;
+            if (r.TryGetProperty("cr_gap",          out var jv) && jv.TryGetInt32(out var i))     gap         = i;
             if (r.TryGetProperty("cr_builder_size", out jv) && jv.TryGetInt32(out i))     builderSize = i <= 15 ? 15 : i <= 30 ? 30 : 60;
             if (r.TryGetProperty("cr_custom_pixels", out jv) && jv.ValueKind == JsonValueKind.Array)
                 foreach (var el in jv.EnumerateArray())
@@ -1692,7 +1529,7 @@ public partial class MainWindow : Window
         {
             Width      = 42,
             Height     = 42,
-            Background = new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x14))
+            Background = new SolidColorBrush(Color.FromRgb(0x24, 0x2c, 0x38))
         };
 
         if (template == "custom")
@@ -1700,13 +1537,13 @@ public partial class MainWindow : Window
         else if (template == "image" && !string.IsNullOrEmpty(imagePath))
             DrawThumbImage(canvas, imagePath);
         else if (!string.IsNullOrEmpty(template))
-            CrDraw.Draw(canvas, 21, 21, 0.34, color, outline, outlineSize, template, gap);
+            CrDraw.Draw(canvas, 21, 21, ThumbScale(template, 42), color, false, 0, template, gap);
 
         return new Border
         {
             Width           = 42,
             Height          = 42,
-            BorderBrush     = new SolidColorBrush(Color.FromRgb(0x1e, 0x1e, 0x1e)),
+            BorderBrush     = new SolidColorBrush(Color.FromRgb(0x32, 0x3d, 0x4d)),
             BorderThickness = new Thickness(1),
             VerticalAlignment = System.Windows.VerticalAlignment.Center,
             Child           = canvas
@@ -1820,7 +1657,7 @@ public partial class MainWindow : Window
             if (s is Button btn)
             {
                 var prev = btn.Content;
-                btn.Content = "COPIED!";
+                btn.Content = "Copied!";
                 var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1400) };
                 t.Tick += (_, _) => { t.Stop(); btn.Content = prev; };
                 t.Start();
@@ -1856,7 +1693,7 @@ public partial class MainWindow : Window
             if (s is Button btn)
             {
                 var prev = btn.Content;
-                btn.Content = "IMPORTED!";
+                btn.Content = "Added!";
                 var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1400) };
                 t.Tick += (_, _) => { t.Stop(); btn.Content = prev; };
                 t.Start();
@@ -1867,7 +1704,7 @@ public partial class MainWindow : Window
             if (s is Button btn)
             {
                 var prev = btn.Content;
-                btn.Content = "INVALID";
+                btn.Content = "Not a valid code";
                 var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1400) };
                 t.Tick += (_, _) => { t.Stop(); btn.Content = prev; };
                 t.Start();
@@ -1892,9 +1729,7 @@ public partial class MainWindow : Window
             cr_follow_cursor = _s.CrFollowCursor,
             cr_custom_pixels = _s.CrCustomPixels,
             cr_builder_size  = _s.CrBuilderSize,
-            cr_image_path    = _s.CrImagePath,
-            proof_key        = _s.ProofKey,
-            cycle_key        = _s.CycleKey
+            cr_image_path    = _s.CrImagePath
         };
         return JsonSerializer.Serialize(cfg, new JsonSerializerOptions { WriteIndented = true });
     }
@@ -1928,7 +1763,8 @@ public partial class MainWindow : Window
                 auto_revert_profile  = _s.AutoRevertProfile,
                 game_profiles        = _s.GameProfiles,
                 custom_games         = _s.CustomGames,
-                cr_slots             = _s.CrSlots
+                cr_slots             = _s.CrSlots,
+                tray_tip_shown       = _s.TrayTipShown
             };
             File.WriteAllText(SettingsFile, JsonSerializer.Serialize(cfg));
         }
@@ -1942,12 +1778,20 @@ public partial class MainWindow : Window
             if (!File.Exists(SettingsFile)) return;
             using var doc = JsonDocument.Parse(File.ReadAllText(SettingsFile));
             var r = doc.RootElement;
-            if (r.TryGetProp("proof_key", out var v) && !string.IsNullOrEmpty(v)) _s.ProofKey = v;
+            if (r.TryGetProp("proof_key", out var v)) _s.ProofKey = v;
             if (r.TryGetProp("cycle_key", out v))                                  _s.CycleKey = v;
             if (r.TryGetProp("toggle_key", out v))                                 _s.ToggleKey = v;
             if (r.TryGetProp("follow_key", out v))                                 _s.FollowKey = v;
             if (r.TryGetProperty("monitor_index", out var mi) && mi.TryGetInt32(out var midx)) _s.MonitorIndex = midx;
             if (r.TryGetProperty("update_notifications", out var un) && un.ValueKind == JsonValueKind.False) _s.UpdateNotifications = false;
+            // Settings from 1.0.8 and earlier: "h" was a preset key that people hit by accident
+            // while typing or playing, and there was no show / hide key.
+            if (!r.TryGetProperty("tray_tip_shown", out _))
+            {
+                if (_s.ProofKey == "h") _s.ProofKey = "";
+                if (_s.ToggleKey == "") _s.ToggleKey = "Key.f8";
+            }
+            if (r.TryGetProperty("tray_tip_shown", out var tt) && tt.ValueKind == JsonValueKind.True) _s.TrayTipShown = true;
             if (r.TryGetProp("last_update_check", out v)) _s.LastUpdateCheck = v;
 
             if (r.TryGetProperty("auto_switch_games", out var asg) && asg.ValueKind == JsonValueKind.True) _s.AutoSwitchGames = true;
@@ -1980,8 +1824,8 @@ public partial class MainWindow : Window
             }
 
             if (UpdateNotifyToggle != null) UpdateNotifyToggle.IsChecked = _s.UpdateNotifications;
-            if (ToggleKeyBtn != null) ToggleKeyBtn.Content = string.IsNullOrEmpty(_s.ToggleKey) ? "NONE" : DisplayKey(_s.ToggleKey);
-            if (FollowKeyBtn != null) FollowKeyBtn.Content = string.IsNullOrEmpty(_s.FollowKey) ? "NONE" : DisplayKey(_s.FollowKey);
+            if (ToggleKeyBtn != null) ToggleKeyBtn.Content = string.IsNullOrEmpty(_s.ToggleKey) ? "Not set" : DisplayKey(_s.ToggleKey);
+            if (FollowKeyBtn != null) FollowKeyBtn.Content = string.IsNullOrEmpty(_s.FollowKey) ? "Not set" : DisplayKey(_s.FollowKey);
             UpdateLastCheckedLabel();
         }
         catch { }
@@ -2010,17 +1854,6 @@ public partial class MainWindow : Window
 
             if (r.TryGetProp("cr_image_path", out v))
                 _s.CrImagePath = v;
-
-            if (r.TryGetProp("proof_key", out v) && !string.IsNullOrEmpty(v))
-            {
-                _s.ProofKey = v;
-                if (ProofKeyBtn != null) ProofKeyBtn.Content = DisplayKey(v);
-            }
-            if (r.TryGetProp("cycle_key", out v))
-            {
-                _s.CycleKey = v;
-                if (CycleKeyBtn != null) CycleKeyBtn.Content = string.IsNullOrEmpty(v) ? "NONE" : DisplayKey(v);
-            }
 
             if (r.TryGetProperty("cr_custom_pixels", out jv) && jv.ValueKind == JsonValueKind.Array)
             {
@@ -2113,8 +1946,8 @@ public partial class MainWindow : Window
         var name = new TextBlock
         {
             Text                = label,
-            FontFamily          = (FontFamily)FindResource("IBMPlexMono"),
-            FontSize            = 11,
+            FontFamily          = (FontFamily)FindResource("BodyFont"),
+            FontSize            = 13,
             Foreground          = new SolidColorBrush(Color.FromRgb(0xf5, 0xf5, 0xf5)),
             VerticalAlignment   = VerticalAlignment.Center,
             TextTrimming        = TextTrimming.CharacterEllipsis
@@ -2125,7 +1958,7 @@ public partial class MainWindow : Window
         _s.GameProfiles.TryGetValue(key, out var current);
         var sel = new Button
         {
-            Content             = string.IsNullOrEmpty(current) ? "OFF" : "ON",
+            Content             = string.IsNullOrEmpty(current) ? "Off" : current,
             ToolTip             = string.IsNullOrEmpty(current) ? null : current,
             Style               = (Style)FindResource("DarkBtn"),
             HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch,
@@ -2150,7 +1983,7 @@ public partial class MainWindow : Window
 
         return new Border
         {
-            BorderBrush     = new SolidColorBrush(Color.FromRgb(0x1e, 0x1e, 0x1e)),
+            BorderBrush     = new SolidColorBrush(Color.FromRgb(0x32, 0x3d, 0x4d)),
             BorderThickness = new Thickness(0, 0, 0, 1),
             Padding         = new Thickness(0, 0, 0, 6),
             Margin          = new Thickness(0, 0, 0, 6),
@@ -2179,7 +2012,7 @@ public partial class MainWindow : Window
         if (string.IsNullOrEmpty(chosen)) _s.GameProfiles.Remove(key);
         else                              _s.GameProfiles[key] = chosen;
 
-        btn.Content = string.IsNullOrEmpty(chosen) ? "OFF" : "ON";
+        btn.Content = string.IsNullOrEmpty(chosen) ? "Off" : chosen;
         btn.ToolTip = string.IsNullOrEmpty(chosen) ? null : chosen;
         SaveSettings();
     }
@@ -2362,6 +2195,7 @@ public partial class MainWindow : Window
             Width           = 20,
             Height          = 20,
             Margin          = new Thickness(0, 0, 4, 4),
+            CornerRadius    = new CornerRadius(6),
             BorderThickness = new Thickness(2),
             BorderBrush     = new SolidColorBrush(Colors.Transparent),
             Background      = new SolidColorBrush(col),
@@ -2395,7 +2229,7 @@ public partial class MainWindow : Window
         if (BuilderModeLabel == null) return;
         BuilderModeLabel.Text = _builderTool == BuilderTool.Eraser
             ? "tool: eraser"
-            : $"tool: {_builderTool.ToString().ToLower()}  {_builderColor}";
+            : $"Tool: {_builderTool.ToString().ToLower()}  {_builderColor}";
     }
 
     private void SetBuilderCell(int row, int col, string? value)
@@ -2514,10 +2348,10 @@ public partial class MainWindow : Window
         if (BuilderMirrorBtn == null) return;
         BuilderMirrorBtn.Content = _builderSymmetry switch
         {
-            BuilderSymmetry.MirrorX => "MIRROR: LEFT/RIGHT",
-            BuilderSymmetry.MirrorY => "MIRROR: UP/DOWN",
-            BuilderSymmetry.Both    => "MIRROR: 4-WAY",
-            _                       => "MIRROR: OFF"
+            BuilderSymmetry.MirrorX => "Mirror: left/right",
+            BuilderSymmetry.MirrorY => "Mirror: up/down",
+            BuilderSymmetry.Both    => "Mirror: 4-way",
+            _                       => "Mirror: off"
         };
     }
 
@@ -2662,8 +2496,8 @@ public partial class MainWindow : Window
             if (el is not Button btn || btn.Tag is not string tag) continue;
             bool selected = System.Enum.TryParse<BuilderTool>(tag, true, out var tool) && tool == _builderTool;
             btn.Background = selected
-                ? new SolidColorBrush(Color.FromRgb(0x2a, 0x2a, 0x2a))
-                : new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x14));
+                ? new SolidColorBrush(Color.FromRgb(0x40, 0x50, 0x6a))
+                : new SolidColorBrush(Color.FromRgb(0x24, 0x2c, 0x38));
         }
     }
 
@@ -2702,8 +2536,8 @@ public partial class MainWindow : Window
             if (el is not Button btn) continue;
             if (!int.TryParse(btn.Tag as string, out int sz)) continue;
             btn.Background = sz == _builderSize
-                ? new SolidColorBrush(Color.FromRgb(0x2a, 0x2a, 0x2a))
-                : new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x14));
+                ? new SolidColorBrush(Color.FromRgb(0x40, 0x50, 0x6a))
+                : new SolidColorBrush(Color.FromRgb(0x24, 0x2c, 0x38));
         }
     }
 
@@ -2732,7 +2566,7 @@ public partial class MainWindow : Window
         {
             Width      = 64,
             Height     = 64,
-            Background = new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x14))
+            Background = new SolidColorBrush(Color.FromRgb(0x24, 0x2c, 0x38))
         };
 
         try
@@ -2759,12 +2593,12 @@ public partial class MainWindow : Window
         var label = new TextBlock
         {
             Text                = fileName,
-            FontFamily          = (FontFamily)FindResource("IBMPlexMono"),
-            FontSize            = 8,
-            Foreground          = new SolidColorBrush(Color.FromRgb(0x78, 0x78, 0x78)),
+            FontFamily          = (FontFamily)FindResource("BodyFont"),
+            FontSize            = 11,
+            Foreground          = new SolidColorBrush(Color.FromRgb(0xa7, 0xb1, 0xc0)),
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
             Margin              = new Thickness(0, 4, 0, 0),
-            MaxWidth            = 70,
+            MaxWidth            = 78,
             TextTrimming        = TextTrimming.CharacterEllipsis
         };
 
@@ -2778,10 +2612,10 @@ public partial class MainWindow : Window
             Width               = 16,
             Height              = 16,
             Padding             = new Thickness(0),
-            FontFamily          = (FontFamily)FindResource("IBMPlexMono"),
-            FontSize            = 11,
-            Foreground          = new SolidColorBrush(Color.FromRgb(0x8a, 0x8a, 0x8a)),
-            Background          = new SolidColorBrush(Color.FromRgb(0x1e, 0x1e, 0x1e)),
+            FontFamily          = (FontFamily)FindResource("BodyFont"),
+            FontSize            = 13,
+            Foreground          = new SolidColorBrush(Color.FromRgb(0xd3, 0xd9, 0xe2)),
+            Background          = new SolidColorBrush(Color.FromRgb(0x32, 0x3d, 0x4d)),
             BorderThickness     = new Thickness(0),
             Cursor              = Cursors.Hand,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
@@ -2796,13 +2630,14 @@ public partial class MainWindow : Window
 
         var border = new Border
         {
-            Width           = 74,
-            Height          = 88,
+            Width           = 88,
+            Height          = 98,
+            CornerRadius    = new CornerRadius(8),
             Padding         = new Thickness(4),
             BorderThickness = new Thickness(1),
             BorderBrush     = new SolidColorBrush(_s.CrTemplate == "image" && _s.CrImagePath == fileName
                 ? Color.FromRgb(0xf5, 0xf5, 0xf5)
-                : Color.FromRgb(0x1e, 0x1e, 0x1e)),
+                : Color.FromRgb(0x32, 0x3d, 0x4d)),
             Margin          = new Thickness(0, 0, 6, 6),
             Cursor          = Cursors.Hand,
             Child           = grid
@@ -2875,7 +2710,7 @@ public partial class MainWindow : Window
         if (_s.CrFollowCursor) return;
         _dragMode = !_dragMode;
         _crOverlay?.SetDragMode(_dragMode);
-        DragModeBtn.Content = _dragMode ? "CLICK TO FINISH" : "DRAG TO POSITION";
+        DragModeBtn.Content = _dragMode ? "Click here when done" : "Drag it into place";
         DragModeBtn.Background = _dragMode
             ? new SolidColorBrush(Color.FromRgb(0xaa, 0x20, 0x20))
             : (Brush)FindResource("BgBtn");
@@ -2906,10 +2741,10 @@ public partial class MainWindow : Window
         {
             SlotListPanel.Children.Add(new TextBlock
             {
-                Text         = "No keybinds yet. Configure a crosshair, then press BIND CURRENT CROSSHAIR.",
-                FontFamily   = (FontFamily)FindResource("IBMPlexMono"),
-                FontSize     = 9,
-                Foreground   = new SolidColorBrush(Color.FromRgb(0x78, 0x78, 0x78)),
+                Text         = "No crosshair keys yet. Choose a crosshair, then click the button above.",
+                FontFamily   = (FontFamily)FindResource("BodyFont"),
+                FontSize     = 12,
+                Foreground   = new SolidColorBrush(Color.FromRgb(0xa7, 0xb1, 0xc0)),
                 TextWrapping = TextWrapping.Wrap,
                 Margin       = new Thickness(0, 4, 0, 4)
             });
@@ -2927,8 +2762,8 @@ public partial class MainWindow : Window
         var keyBlock = new TextBlock
         {
             Text              = DisplayKey(slot.Key),
-            FontFamily        = (FontFamily)FindResource("IBMPlexMono"),
-            FontSize          = 12,
+            FontFamily        = (FontFamily)FindResource("BodyFont"),
+            FontSize          = 14,
             FontWeight        = FontWeights.Bold,
             Foreground        = new SolidColorBrush(Color.FromRgb(0xf5, 0xf5, 0xf5)),
             VerticalAlignment = System.Windows.VerticalAlignment.Center
@@ -2938,9 +2773,9 @@ public partial class MainWindow : Window
         var typeBlock = new TextBlock
         {
             Text              = SlotTypeLabel(slot),
-            FontFamily        = (FontFamily)FindResource("IBMPlexMono"),
-            FontSize          = 9,
-            Foreground        = new SolidColorBrush(Color.FromRgb(0x78, 0x78, 0x78)),
+            FontFamily        = (FontFamily)FindResource("BodyFont"),
+            FontSize          = 12,
+            Foreground        = new SolidColorBrush(Color.FromRgb(0xa7, 0xb1, 0xc0)),
             VerticalAlignment = System.Windows.VerticalAlignment.Center
         };
 
@@ -2963,9 +2798,9 @@ public partial class MainWindow : Window
 
         return new Border
         {
-            BorderBrush     = new SolidColorBrush(Color.FromRgb(0x1e, 0x1e, 0x1e)),
+            BorderBrush     = new SolidColorBrush(Color.FromRgb(0x32, 0x3d, 0x4d)),
             BorderThickness = new Thickness(1),
-            Background      = new SolidColorBrush(Color.FromRgb(0x0a, 0x0a, 0x0a)),
+            Background      = new SolidColorBrush(Color.FromRgb(0x12, 0x16, 0x1d)),
             Padding         = new Thickness(12, 10, 12, 10),
             Margin          = new Thickness(0, 0, 0, 6),
             Child           = row
@@ -2985,7 +2820,7 @@ public partial class MainWindow : Window
         {
             Width      = 42,
             Height     = 42,
-            Background = new SolidColorBrush(Color.FromRgb(0x14, 0x14, 0x14))
+            Background = new SolidColorBrush(Color.FromRgb(0x24, 0x2c, 0x38))
         };
 
         if (slot.Template == "image")
@@ -2993,13 +2828,13 @@ public partial class MainWindow : Window
         else if (slot.Template == "custom")
             DrawThumbCustom(canvas, slot.CustomPixels, slot.BuilderSize);
         else if (!string.IsNullOrEmpty(slot.Template))
-            CrDraw.Draw(canvas, 21, 21, 0.34, slot.Color, slot.Outline, slot.OutlineSize, slot.Template, slot.Gap);
+            CrDraw.Draw(canvas, 21, 21, ThumbScale(slot.Template, 42), slot.Color, false, 0, slot.Template, slot.Gap);
 
         return new Border
         {
             Width           = 42,
             Height          = 42,
-            BorderBrush     = new SolidColorBrush(Color.FromRgb(0x1e, 0x1e, 0x1e)),
+            BorderBrush     = new SolidColorBrush(Color.FromRgb(0x32, 0x3d, 0x4d)),
             BorderThickness = new Thickness(1),
             VerticalAlignment = System.Windows.VerticalAlignment.Center,
             Child           = canvas
@@ -3017,14 +2852,14 @@ public partial class MainWindow : Window
     {
         if (_slotBindingMode) return;
         _slotBindingMode = true;
-        BindSlotBtn.Content = "PRESS A KEY… (ESC TO CANCEL)";
+        BindSlotBtn.Content = "Press a key… (Esc to cancel)";
         BindSlotBtn.Background = (Brush)FindResource("Red");
     }
 
     private void FinishSlotBinding(string key)
     {
         _slotBindingMode = false;
-        BindSlotBtn.Content = "BIND CURRENT CROSSHAIR";
+        BindSlotBtn.Content = "Set a key for this crosshair";
         BindSlotBtn.Background = (Brush)FindResource("BgBtn");
 
         if (key == "Key.esc") return;
@@ -3070,7 +2905,7 @@ public partial class MainWindow : Window
 
         _builderSize = slot.BuilderSize;
 
-        if (IsLoaded)
+        if (_ready)
         {
             InitCrosshairsPanel();
 
@@ -3108,7 +2943,7 @@ internal sealed class BuilderGridControl : FrameworkElement
 {
     private const double FieldSize = 330.0;
 
-    private static readonly Brush BgBrush  = Frozen(Color.FromRgb(0x0a, 0x0a, 0x0a));
+    private static readonly Brush BgBrush  = Frozen(Color.FromRgb(0x12, 0x16, 0x1d));
     private static readonly Pen   LinePen  = FrozenPen(Color.FromRgb(0x33, 0x33, 0x33), 1.0);
 
     private readonly Dictionary<string, Brush> _brushCache = new();

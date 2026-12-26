@@ -13,10 +13,11 @@
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
     <UseWindowsForms>true</UseWindowsForms>
+    <Version>1.1.0</Version>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
-    <Resource Include="Fonts\**"/>
     <Resource Include="CrosshairY.ico"/>
   </ItemGroup>
 

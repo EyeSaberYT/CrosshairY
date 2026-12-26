@@ -1,56 +1,23 @@
 <Window x:Class="CrosshairY.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title=""
-        Width="760" Height="600"
+        Title="CrosshairY"
+        Width="980" Height="720"
         WindowStyle="None" ResizeMode="NoResize"
         WindowStartupLocation="CenterScreen"
         Background="Transparent"
         AllowsTransparency="True"
         UseLayoutRounding="True"
-        Opacity="0"
         RenderOptions.BitmapScalingMode="HighQuality"
         TextOptions.TextFormattingMode="Display"
         TextOptions.TextRenderingMode="ClearType">
 
-    <Border x:Name="OuterBorder" CornerRadius="0" Background="#080808"
-            BorderBrush="#1e1e1e" BorderThickness="1"
+    <Border x:Name="OuterBorder" CornerRadius="0" Background="#12161d"
+            BorderBrush="#323d4d" BorderThickness="1"
             ClipToBounds="True">
         <Grid ClipToBounds="True">
 
-            <Grid x:Name="StartupGrid" Background="#080808" Panel.ZIndex="10">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
-                            Margin="20,0,0,0">
-                    <TextBlock x:Name="AsciiText"
-                               Text="Welcome."
-                               FontFamily="{StaticResource BebasNeue}"
-                               FontSize="96"
-                               Foreground="#f5f5f5"
-                               HorizontalAlignment="Center"
-                               Opacity="0"
-                               RenderTransformOrigin="0.5,0.5">
-                        <TextBlock.RenderTransform>
-                            <ScaleTransform/>
-                        </TextBlock.RenderTransform>
-                    </TextBlock>
-                    <Rectangle x:Name="AccentLine"
-                               Height="1" Width="0"
-                               HorizontalAlignment="Center"
-                               Margin="0,14,0,0"
-                               Fill="#f5f5f5"
-                               Opacity="0.25"/>
-                    <TextBlock x:Name="StatusText"
-                               FontFamily="{StaticResource IBMPlexMono}"
-                               FontSize="11"
-                               Foreground="#787878"
-                               HorizontalAlignment="Center"
-                               Margin="0,14,0,0"
-                               Opacity="0"
-                               Text=""/>
-                </StackPanel>
-            </Grid>
-
-            <Border x:Name="MainGrid" Visibility="Collapsed"
+            <Border x:Name="MainGrid"
                     Background="Transparent" Panel.ZIndex="1">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -59,8 +26,8 @@
                     </Grid.RowDefinitions>
 
                     <Border Grid.Row="0"
-                            Background="#080808"
-                            BorderBrush="#1e1e1e"
+                            Background="#12161d"
+                            BorderBrush="#323d4d"
                             BorderThickness="0,0,0,1"
                             MouseLeftButtonDown="TitleBar_MouseDown">
                         <Grid Margin="14,0,8,0">
@@ -71,15 +38,15 @@
                                        Margin="0,0,8,0"
                                        RenderOptions.BitmapScalingMode="HighQuality"/>
                                 <TextBlock Text="CrosshairY"
-                                           FontFamily="{StaticResource IBMPlexMono}"
-                                           FontSize="13"
+                                           FontFamily="{StaticResource BodyFont}"
+                                           FontSize="14"
                                            Foreground="#f5f5f5"
                                            VerticalAlignment="Center"/>
                                 <TextBlock x:Name="VersionLabel"
                                            Text=" v1.0.8"
-                                           FontFamily="{StaticResource IBMPlexMono}"
-                                           FontSize="9"
-                                           Foreground="#2a2a2a"
+                                           FontFamily="{StaticResource BodyFont}"
+                                           FontSize="12"
+                                           Foreground="#a7b1c0"
                                            VerticalAlignment="Center"
                                            Margin="8,1,0,0"/>
                             </StackPanel>
@@ -88,10 +55,11 @@
                                         VerticalAlignment="Center">
                                 <Button Content="—"
                                         Style="{StaticResource TitleIconBtn}"
-                                        FontFamily="{StaticResource IBMPlexMono}"
-                                        FontSize="12"
+                                        FontFamily="{StaticResource BodyFont}"
+                                        FontSize="14"
                                         Click="Minimize_Click"/>
                                 <Button Style="{StaticResource TitleCloseBtn}"
+                                        ToolTip="Close this window. The crosshair stays on."
                                         Margin="1,0,0,0"
                                         Click="Close_Click"/>
                             </StackPanel>
@@ -100,19 +68,50 @@
 
                     <Grid Grid.Row="1">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="145"/>
+                            <ColumnDefinition Width="212"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
                         <Border Grid.Column="0"
-                                Background="#080808"
-                                BorderBrush="#1e1e1e"
+                                Background="#12161d"
+                                BorderBrush="#323d4d"
                                 BorderThickness="0,0,1,0">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Bottom" Margin="14,0,14,16">
+                                    <TextBlock Text="Preview"
+                                               FontFamily="{StaticResource BodyFont}"
+                                               FontSize="12"
+                                               Foreground="#a7b1c0"
+                                               Margin="2,0,0,6"/>
+                                    <Grid Width="182" Height="130" ClipToBounds="True"
+                                          AutomationProperties.Name="Crosshair preview">
+                                        <Grid.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Offset="0" Color="#5d8fc4"/>
+                                                <GradientStop Offset="0.58" Color="#b9cddd"/>
+                                                <GradientStop Offset="0.58" Color="#66714c"/>
+                                                <GradientStop Offset="1" Color="#4c5639"/>
+                                            </LinearGradientBrush>
+                                        </Grid.Background>
+                                        <Canvas x:Name="PreviewCanvas" Width="182" Height="130"/>
+                                    </Grid>
+                                    <Button x:Name="PowerBtn"
+                                            Style="{StaticResource PowerBtn}"
+                                            Margin="0,10,0,0"
+                                            Click="Power_Click"/>
+                                    <TextBlock x:Name="PowerHint"
+                                               FontFamily="{StaticResource BodyFont}"
+                                               FontSize="12"
+                                               Foreground="#a7b1c0"
+                                               TextWrapping="Wrap"
+                                               TextAlignment="Center"
+                                               Margin="0,8,0,0"/>
+                                </StackPanel>
                             <StackPanel Margin="0,20,0,0">
-                                <TextBlock Text="MAIN"
-                                           FontFamily="{StaticResource IBMPlexMono}"
-                                           FontSize="9"
-                                           Foreground="#787878"
+                                <TextBlock Text="Menu"
+                                           FontFamily="{StaticResource BodyFont}"
+                                           FontSize="12"
+                                           Foreground="#a7b1c0"
                                            Margin="16,0,0,6"/>
                                 <Button x:Name="BtnCrosshairs"
                                         Content="Crosshairs"
@@ -125,12 +124,12 @@
                                         Margin="0,0,0,2"
                                         Click="BtnProfiles_Click"/>
                                 <Button x:Name="BtnBuilder"
-                                        Content="Builder"
+                                        Content="Draw your own"
                                         Style="{StaticResource SideNavBtn}"
                                         Margin="0,0,0,2"
                                         Click="BtnBuilder_Click"/>
                                 <Button x:Name="BtnKeybinds"
-                                        Content="Keybinds"
+                                        Content="Shortcuts"
                                         Style="{StaticResource SideNavBtn}"
                                         Margin="0,0,0,2"
                                         Click="BtnKeybinds_Click"/>
@@ -145,118 +144,118 @@
                                         Margin="0,0,0,2"
                                         Click="BtnSettings_Click"/>
                                 <Button x:Name="BtnSupport"
-                                        Content="Support"
+                                        Content="About"
                                         Style="{StaticResource SideNavBtn}"
                                         Margin="0,0,0,2"
                                         Click="BtnSupport_Click"/>
-                                <Rectangle Height="1" Margin="16,28,16,0" Fill="#1e1e1e"/>
                             </StackPanel>
+                            </DockPanel>
                         </Border>
 
                         <ScrollViewer x:Name="MainScrollViewer"
                                       Grid.Column="1"
-                                      Background="#080808"
+                                      Background="#12161d"
                                       VerticalScrollBarVisibility="Auto"
                                       Padding="0,0,2,0">
                             <Grid>
 
                                 <StackPanel x:Name="CrosshairsPanel" Margin="28,24,28,28">
 
-                                    <TextBlock Text="CROSSHAIRS"
-                                               FontFamily="{StaticResource BebasNeue}"
-                                               FontSize="38"
+                                    <TextBlock Text="Crosshairs"
+                                               FontFamily="{StaticResource HeadingFont}"
+                                               FontSize="26"
                                                Foreground="#f5f5f5"
                                                Margin="0,0,0,2"/>
-                                    <TextBlock Text="Configure your persistent screen crosshair overlay"
-                                               FontFamily="{StaticResource IBMPlexMono}"
-                                               FontSize="10"
-                                               Foreground="#787878"
+                                    <TextBlock Text="Click one to put it on your screen. Changes save automatically."
+                                               FontFamily="{StaticResource BodyFont}"
+                                               FontSize="13"
+                                               Foreground="#a7b1c0"
                                                Margin="0,0,0,18"/>
-                                    <Rectangle Height="1" Fill="#1e1e1e" Margin="0,0,0,18"/>
+                                    <Rectangle Height="1" Fill="#323d4d" Margin="0,0,0,18"/>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
                                             <Grid Margin="0,0,0,4">
-                                                <TextBlock Text="TEMPLATE"
-                                                           FontFamily="{StaticResource BebasNeue}"
-                                                           FontSize="18"
+                                                <TextBlock Text="Built-in crosshairs"
+                                                           FontFamily="{StaticResource HeadingFont}"
+                                                           FontSize="16"
                                                            Foreground="#f5f5f5"
                                                            VerticalAlignment="Center"/>
-                                                <Button Content="RANDOMIZE"
+                                                <Button Content="Surprise me"
                                                         Style="{StaticResource DarkBtn}"
                                                         HorizontalAlignment="Right"
                                                         Width="90"
                                                         Click="Randomize_Click"/>
                                             </Grid>
-                                            <TextBlock Text="Click a style to select it — click again to deselect"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9"
-                                                       Foreground="#787878"
+                                            <TextBlock Text="Click a crosshair to use it"
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12"
+                                                       Foreground="#a7b1c0"
                                                        Margin="0,0,0,14"/>
                                             <WrapPanel x:Name="CrTemplatePanel"/>
                                         </StackPanel>
                                     </Border>
 
                                     <Border x:Name="CustomTemplateBorder"
-                                            BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10"
+                                            BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10"
                                             Visibility="Collapsed">
                                         <StackPanel Margin="18,16,18,18">
-                                            <TextBlock Text="MY CROSSHAIRS"
-                                                       FontFamily="{StaticResource BebasNeue}"
-                                                       FontSize="18"
+                                            <TextBlock Text="My crosshairs"
+                                                       FontFamily="{StaticResource HeadingFont}"
+                                                       FontSize="16"
                                                        Foreground="#f5f5f5"
                                                        Margin="0,0,0,4"/>
-                                            <TextBlock Text="Crosshairs you saved from the Builder — click to use, × to delete"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9"
-                                                       Foreground="#787878"
+                                            <TextBlock Text="The ones you drew. Click to use, × to delete."
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12"
+                                                       Foreground="#a7b1c0"
                                                        Margin="0,0,0,14"/>
                                             <WrapPanel x:Name="CustomTemplatePanel"/>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
                                             <Grid Margin="0,0,0,4">
-                                                <TextBlock Text="IMAGES"
-                                                           FontFamily="{StaticResource BebasNeue}"
-                                                           FontSize="18"
+                                                <TextBlock Text="Your pictures"
+                                                           FontFamily="{StaticResource HeadingFont}"
+                                                           FontSize="16"
                                                            Foreground="#f5f5f5"
                                                            VerticalAlignment="Center"/>
-                                                <Button Content="IMPORT"
+                                                <Button Content="Add picture"
                                                         Style="{StaticResource DarkBtn}"
                                                         HorizontalAlignment="Right"
-                                                        Width="80"
+                                                        Width="110"
                                                         Click="ImportImage_Click"/>
                                             </Grid>
-                                            <TextBlock Text="Import your own image as a crosshair — click to use, × to delete"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9"
-                                                       Foreground="#787878"
+                                            <TextBlock Text="Use your own PNG, JPG, BMP or GIF. Click to use, × to delete."
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12"
+                                                       Foreground="#a7b1c0"
                                                        Margin="0,0,0,14"/>
                                             <WrapPanel x:Name="ImagePanel"/>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
-                                            <TextBlock Text="OPTIONS"
-                                                       FontFamily="{StaticResource BebasNeue}"
-                                                       FontSize="18"
+                                            <TextBlock Text="Adjust"
+                                                       FontFamily="{StaticResource HeadingFont}"
+                                                       FontSize="16"
                                                        Foreground="#f5f5f5"
                                                        Margin="0,0,0,14"/>
 
-                                            <TextBlock Text="COLOR"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9" Foreground="#787878"
+                                            <TextBlock Text="Colour"
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12" Foreground="#a7b1c0"
                                                        Margin="0,0,0,8"/>
                                             <WrapPanel x:Name="CrColorPanel" Margin="0,0,0,8"/>
                                             <Button x:Name="CrCustomColorBtn"
-                                                    Content="CUSTOM COLOR"
+                                                    Content="More colours…"
                                                     Style="{StaticResource DarkBtn}"
                                                     HorizontalAlignment="Stretch"
                                                     Margin="0,0,0,16"
@@ -268,8 +267,8 @@
                                                    Placement="Bottom"
                                                    PlacementTarget="{Binding ElementName=CrCustomColorBtn}"
                                                    VerticalOffset="4">
-                                                <Border Background="#0f0f0f"
-                                                        BorderBrush="#1e1e1e"
+                                                <Border Background="#1a2029"
+                                                        BorderBrush="#323d4d"
                                                         BorderThickness="1"
                                                         Padding="14"
                                                         Width="228">
@@ -348,7 +347,7 @@
                                                             <Border x:Name="PickerPreview"
                                                                     Grid.Column="0"
                                                                     Width="30" Height="30"
-                                                                    BorderBrush="#1e1e1e"
+                                                                    BorderBrush="#323d4d"
                                                                     BorderThickness="1"
                                                                     Margin="0,0,8,0"/>
                                                             <TextBox x:Name="PickerHexInput"
@@ -362,17 +361,17 @@
                                                 </Border>
                                             </Popup>
 
-                                            <Border BorderBrush="#1e1e1e" BorderThickness="0,0,0,1"
+                                            <Border BorderBrush="#323d4d" BorderThickness="0,0,0,1"
                                                     Margin="0,0,0,14" Padding="0,0,0,14">
                                                 <Grid>
                                                     <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="OUTLINE"
-                                                                   FontFamily="{StaticResource IBMPlexMono}"
-                                                                   FontSize="9" FontWeight="Bold"
+                                                        <TextBlock Text="Dark outline"
+                                                                   FontFamily="{StaticResource BodyFont}"
+                                                                   FontSize="13" FontWeight="SemiBold"
                                                                    Foreground="#f5f5f5"/>
-                                                        <TextBlock Text="Draw a dark outline behind the crosshair shape"
-                                                                   FontFamily="{StaticResource IBMPlexMono}"
-                                                                   FontSize="9" Foreground="#787878"
+                                                        <TextBlock Text="Makes the crosshair easier to see on bright backgrounds"
+                                                                   FontFamily="{StaticResource BodyFont}"
+                                                                   FontSize="12" Foreground="#a7b1c0"
                                                                    Margin="0,3,0,0"/>
                                                     </StackPanel>
                                                     <ToggleButton x:Name="CrOutlineToggle"
@@ -385,12 +384,12 @@
                                             </Border>
 
                                             <Grid Margin="0,0,0,8">
-                                                <TextBlock Text="OUTLINE THICKNESS"
-                                                           FontFamily="{StaticResource IBMPlexMono}"
-                                                           FontSize="9" Foreground="#787878"/>
+                                                <TextBlock Text="Outline thickness"
+                                                           FontFamily="{StaticResource BodyFont}"
+                                                           FontSize="12" Foreground="#a7b1c0"/>
                                                 <TextBlock x:Name="CrOutlineSizeLabel"
-                                                           FontFamily="{StaticResource IBMPlexMono}"
-                                                           FontSize="9" FontWeight="Bold"
+                                                           FontFamily="{StaticResource BodyFont}"
+                                                           FontSize="12" FontWeight="Bold"
                                                            Foreground="#f5f5f5"
                                                            HorizontalAlignment="Right"/>
                                             </Grid>
@@ -401,12 +400,12 @@
                                                     ValueChanged="CrOutlineSizeSlider_Changed"/>
 
                                             <Grid Margin="0,0,0,8">
-                                                <TextBlock Text="SIZE (%)"
-                                                           FontFamily="{StaticResource IBMPlexMono}"
-                                                           FontSize="9" Foreground="#787878"/>
+                                                <TextBlock Text="Size"
+                                                           FontFamily="{StaticResource BodyFont}"
+                                                           FontSize="12" Foreground="#a7b1c0"/>
                                                 <TextBlock x:Name="CrSizeLabel"
-                                                           FontFamily="{StaticResource IBMPlexMono}"
-                                                           FontSize="9" FontWeight="Bold"
+                                                           FontFamily="{StaticResource BodyFont}"
+                                                           FontSize="12" FontWeight="Bold"
                                                            Foreground="#f5f5f5"
                                                            HorizontalAlignment="Right"/>
                                             </Grid>
@@ -417,12 +416,12 @@
                                                     ValueChanged="CrSizeSlider_Changed"/>
 
                                             <Grid Margin="0,0,0,8">
-                                                <TextBlock Text="OPACITY (%)"
-                                                           FontFamily="{StaticResource IBMPlexMono}"
-                                                           FontSize="9" Foreground="#787878"/>
+                                                <TextBlock Text="Visibility"
+                                                           FontFamily="{StaticResource BodyFont}"
+                                                           FontSize="12" Foreground="#a7b1c0"/>
                                                 <TextBlock x:Name="CrOpacityLabel"
-                                                           FontFamily="{StaticResource IBMPlexMono}"
-                                                           FontSize="9" FontWeight="Bold"
+                                                           FontFamily="{StaticResource BodyFont}"
+                                                           FontSize="12" FontWeight="Bold"
                                                            Foreground="#f5f5f5"
                                                            HorizontalAlignment="Right"/>
                                             </Grid>
@@ -433,12 +432,12 @@
                                                     ValueChanged="CrOpacitySlider_Changed"/>
 
                                             <Grid Margin="0,0,0,8">
-                                                <TextBlock Text="CENTER GAP"
-                                                           FontFamily="{StaticResource IBMPlexMono}"
-                                                           FontSize="9" Foreground="#787878"/>
+                                                <TextBlock Text="Gap in the middle"
+                                                           FontFamily="{StaticResource BodyFont}"
+                                                           FontSize="12" Foreground="#a7b1c0"/>
                                                 <TextBlock x:Name="CrGapLabel"
-                                                           FontFamily="{StaticResource IBMPlexMono}"
-                                                           FontSize="9" FontWeight="Bold"
+                                                           FontFamily="{StaticResource BodyFont}"
+                                                           FontSize="12" FontWeight="Bold"
                                                            Foreground="#f5f5f5"
                                                            HorizontalAlignment="Right"/>
                                             </Grid>
@@ -449,30 +448,30 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
-                                            <TextBlock Text="POSITION"
-                                                       FontFamily="{StaticResource BebasNeue}"
-                                                       FontSize="18"
+                                            <TextBlock Text="Position"
+                                                       FontFamily="{StaticResource HeadingFont}"
+                                                       FontSize="16"
                                                        Foreground="#f5f5f5"
                                                        Margin="0,0,0,4"/>
-                                            <TextBlock Text="Nudge the crosshair off-center, or have it follow your cursor"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9" Foreground="#787878"
+                                            <TextBlock Text="It sits in the exact middle of the screen unless you move it"
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12" Foreground="#a7b1c0"
                                                        Margin="0,0,0,14"/>
 
-                                            <Border BorderBrush="#1e1e1e" BorderThickness="0,0,0,1"
+                                            <Border BorderBrush="#323d4d" BorderThickness="0,0,0,1"
                                                     Margin="0,0,0,14" Padding="0,0,0,14">
                                                 <Grid>
                                                     <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="FOLLOW CURSOR"
-                                                                   FontFamily="{StaticResource IBMPlexMono}"
-                                                                   FontSize="9" FontWeight="Bold"
+                                                        <TextBlock Text="Follow my mouse"
+                                                                   FontFamily="{StaticResource BodyFont}"
+                                                                   FontSize="13" FontWeight="SemiBold"
                                                                    Foreground="#f5f5f5"/>
-                                                        <TextBlock Text="Replace the cursor with your crosshair — hides the centered one"
-                                                                   FontFamily="{StaticResource IBMPlexMono}"
-                                                                   FontSize="9" Foreground="#787878"
+                                                        <TextBlock Text="Turns your mouse pointer into the crosshair"
+                                                                   FontFamily="{StaticResource BodyFont}"
+                                                                   FontSize="12" Foreground="#a7b1c0"
                                                                    Margin="0,3,0,0"/>
                                                     </StackPanel>
                                                     <ToggleButton x:Name="CrFollowToggle"
@@ -485,9 +484,9 @@
                                             </Border>
 
                                             <Grid Margin="0,0,0,8">
-                                                <TextBlock Text="OFFSET X"
-                                                           FontFamily="{StaticResource IBMPlexMono}"
-                                                           FontSize="9" Foreground="#787878"
+                                                <TextBlock Text="Left / right"
+                                                           FontFamily="{StaticResource BodyFont}"
+                                                           FontSize="12" Foreground="#a7b1c0"
                                                            VerticalAlignment="Center"/>
                                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                                     <RepeatButton Content="−"
@@ -512,9 +511,9 @@
                                             </Grid>
 
                                             <Grid Margin="0,0,0,14">
-                                                <TextBlock Text="OFFSET Y"
-                                                           FontFamily="{StaticResource IBMPlexMono}"
-                                                           FontSize="9" Foreground="#787878"
+                                                <TextBlock Text="Up / down"
+                                                           FontFamily="{StaticResource BodyFont}"
+                                                           FontSize="12" Foreground="#a7b1c0"
                                                            VerticalAlignment="Center"/>
                                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                                     <RepeatButton Content="−"
@@ -538,14 +537,14 @@
                                                 </StackPanel>
                                             </Grid>
 
-                                            <Button Content="RESET POSITION"
+                                            <Button Content="Back to the middle"
                                                     Style="{StaticResource DarkBtn}"
                                                     HorizontalAlignment="Stretch"
                                                     Margin="0,0,0,8"
                                                     Click="CrPosReset_Click"/>
 
                                             <Button x:Name="DragModeBtn"
-                                                    Content="DRAG TO POSITION"
+                                                    Content="Drag it into place"
                                                     Style="{StaticResource DarkBtn}"
                                                     HorizontalAlignment="Stretch"
                                                     Margin="0,0,0,0"
@@ -557,30 +556,30 @@
 
                                 <StackPanel x:Name="ProfilesPanel" Margin="28,24,28,28" Visibility="Collapsed">
 
-                                    <TextBlock Text="PROFILES"
-                                               FontFamily="{StaticResource BebasNeue}"
-                                               FontSize="38"
+                                    <TextBlock Text="Profiles"
+                                               FontFamily="{StaticResource HeadingFont}"
+                                               FontSize="26"
                                                Foreground="#f5f5f5"
                                                Margin="0,0,0,2"/>
-                                    <TextBlock Text="Configs are stored in %APPDATA%\CrosshairY — drop a friend's .json in there and reload"
-                                               FontFamily="{StaticResource IBMPlexMono}"
-                                               FontSize="10"
-                                               Foreground="#787878"
+                                    <TextBlock Text="Save different crosshairs and switch between them"
+                                               FontFamily="{StaticResource BodyFont}"
+                                               FontSize="13"
+                                               Foreground="#a7b1c0"
                                                Margin="0,0,0,18"
                                                TextWrapping="Wrap"/>
-                                    <Rectangle Height="1" Fill="#1e1e1e" Margin="0,0,0,18"/>
+                                    <Rectangle Height="1" Fill="#323d4d" Margin="0,0,0,18"/>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
-                                            <TextBlock Text="SAVE CURRENT"
-                                                       FontFamily="{StaticResource BebasNeue}"
-                                                       FontSize="18"
+                                            <TextBlock Text="Save this crosshair"
+                                                       FontFamily="{StaticResource HeadingFont}"
+                                                       FontSize="16"
                                                        Foreground="#f5f5f5"
                                                        Margin="0,0,0,14"/>
-                                            <TextBlock Text="NAME"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9" Foreground="#787878"
+                                            <TextBlock Text="Name"
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12" Foreground="#a7b1c0"
                                                        Margin="0,0,0,5"/>
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
@@ -591,27 +590,27 @@
                                                 <TextBox x:Name="ProfileNameBox"
                                                          Grid.Column="0"
                                                          Style="{StaticResource DarkEntry}"
-                                                         Text="my config"/>
+                                                         Text="My crosshair"/>
                                                 <Button Grid.Column="2"
-                                                        Content="SAVE"
+                                                        Content="Save"
                                                         Style="{StaticResource DarkBtn}"
                                                         Click="SaveProfile_Click"/>
                                             </Grid>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
-                                            <TextBlock Text="CLIPBOARD SHARE"
-                                                       FontFamily="{StaticResource BebasNeue}"
-                                                       FontSize="18"
+                                            <TextBlock Text="Share with a friend"
+                                                       FontFamily="{StaticResource HeadingFont}"
+                                                       FontSize="16"
                                                        Foreground="#f5f5f5"
                                                        Margin="0,0,0,4"/>
-                                            <TextBlock Text="Export copies a code to your clipboard. Import reads it and saves using the name above."
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9"
-                                                       Foreground="#787878"
+                                            <TextBlock Text="Copy a code and send it to someone. To use a code, copy it, type a name above, then click Paste code."
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12"
+                                                       Foreground="#a7b1c0"
                                                        TextWrapping="Wrap"
                                                        Margin="0,0,0,14"/>
                                             <Grid>
@@ -621,27 +620,27 @@
                                                     <ColumnDefinition Width="*"/>
                                                 </Grid.ColumnDefinitions>
                                                 <Button Grid.Column="0"
-                                                        Content="EXPORT"
+                                                        Content="Copy code"
                                                         Style="{StaticResource DarkBtn}"
                                                         Click="ExportProfile_Click"/>
                                                 <Button Grid.Column="2"
-                                                        Content="IMPORT"
+                                                        Content="Paste code"
                                                         Style="{StaticResource DarkBtn}"
                                                         Click="ImportProfile_Click"/>
                                             </Grid>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
                                             <Grid Margin="0,0,0,14">
-                                                <TextBlock Text="SAVED CONFIGS"
-                                                           FontFamily="{StaticResource BebasNeue}"
-                                                           FontSize="18"
+                                                <TextBlock Text="Saved profiles"
+                                                           FontFamily="{StaticResource HeadingFont}"
+                                                           FontSize="16"
                                                            Foreground="#f5f5f5"
                                                            VerticalAlignment="Center"/>
-                                                <Button Content="RELOAD"
+                                                <Button Content="Reload"
                                                         Style="{StaticResource DarkBtn}"
                                                         HorizontalAlignment="Right"
                                                         Width="70"
@@ -655,38 +654,38 @@
 
                                 <StackPanel x:Name="BuilderPanel" Margin="28,24,28,28" Visibility="Collapsed">
 
-                                    <TextBlock Text="BUILDER"
-                                               FontFamily="{StaticResource BebasNeue}"
-                                               FontSize="38"
+                                    <TextBlock Text="Draw your own"
+                                               FontFamily="{StaticResource HeadingFont}"
+                                               FontSize="26"
                                                Foreground="#f5f5f5"
                                                Margin="0,0,0,2"/>
-                                    <TextBlock Text="Draw your own crosshair with brush, shape and fill tools"
-                                               FontFamily="{StaticResource IBMPlexMono}"
-                                               FontSize="10"
-                                               Foreground="#787878"
+                                    <TextBlock Text="Paint a crosshair pixel by pixel"
+                                               FontFamily="{StaticResource BodyFont}"
+                                               FontSize="13"
+                                               Foreground="#a7b1c0"
                                                Margin="0,0,0,18"/>
-                                    <Rectangle Height="1" Fill="#1e1e1e" Margin="0,0,0,18"/>
+                                    <Rectangle Height="1" Fill="#323d4d" Margin="0,0,0,18"/>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
-                                            <TextBlock Text="PALETTE"
-                                                       FontFamily="{StaticResource BebasNeue}"
-                                                       FontSize="18"
+                                            <TextBlock Text="Drawing colour"
+                                                       FontFamily="{StaticResource HeadingFont}"
+                                                       FontSize="16"
                                                        Foreground="#f5f5f5"
                                                        Margin="0,0,0,10"/>
                                             <WrapPanel x:Name="BuilderPalettePanel" Margin="0,0,0,12"/>
 
                                             <TextBlock x:Name="BuilderModeLabel"
-                                                       Text="tool: pencil  #ffffff"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9"
-                                                       Foreground="#787878"
+                                                       Text="Tool: pencil  #ffffff"
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12"
+                                                       Foreground="#a7b1c0"
                                                        Margin="0,0,0,12"/>
 
-                                            <TextBlock Text="GRID SIZE"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9" Foreground="#787878"
+                                            <TextBlock Text="Grid size"
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12" Foreground="#a7b1c0"
                                                        Margin="0,0,0,6"/>
                                             <StackPanel x:Name="BuilderSizePanel" Orientation="Horizontal" Margin="0,0,0,12">
                                                 <Button Content="15×15"
@@ -716,35 +715,35 @@
                                                 </Grid.ColumnDefinitions>
                                                 <Button x:Name="BuilderMirrorBtn"
                                                         Grid.Column="0"
-                                                        Content="MIRROR: OFF"
+                                                        Content="Mirror: off"
                                                         Style="{StaticResource DarkBtn}"
                                                         Click="BuilderMirror_Click"/>
                                                 <Button x:Name="BuilderUndoBtn"
                                                         Grid.Column="2"
-                                                        Content="UNDO"
+                                                        Content="Undo"
                                                         Style="{StaticResource DarkBtn}"
                                                         Click="BuilderUndo_Click"/>
                                                 <Button x:Name="BuilderRedoBtn"
                                                         Grid.Column="4"
-                                                        Content="REDO"
+                                                        Content="Redo"
                                                         Style="{StaticResource DarkBtn}"
                                                         Click="BuilderRedo_Click"/>
                                             </Grid>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
-                                            <TextBlock Text="CANVAS"
-                                                       FontFamily="{StaticResource BebasNeue}"
-                                                       FontSize="18"
+                                            <TextBlock Text="Drawing"
+                                                       FontFamily="{StaticResource HeadingFont}"
+                                                       FontSize="16"
                                                        Foreground="#f5f5f5"
                                                        Margin="0,0,0,4"/>
-                                            <TextBlock Text="Click or drag to paint. The overlay updates live as you draw."
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9"
-                                                       Foreground="#787878"
+                                            <TextBlock Text="Click or drag to draw. The crosshair on your screen updates as you go."
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12"
+                                                       Foreground="#a7b1c0"
                                                        Margin="0,0,0,14"/>
 
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
@@ -786,7 +785,7 @@
                                                 <Grid x:Name="BuilderGridHost"/>
                                             </StackPanel>
 
-                                            <Button Content="APPLY TO OVERLAY"
+                                            <Button Content="Use this drawing"
                                                     Style="{StaticResource DarkBtn}"
                                                     HorizontalAlignment="Stretch"
                                                     Margin="0,18,0,0"
@@ -796,14 +795,14 @@
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="8"/>
-                                                    <ColumnDefinition Width="140"/>
+                                                    <ColumnDefinition Width="150"/>
                                                 </Grid.ColumnDefinitions>
                                                 <TextBox x:Name="BuilderTemplateName"
                                                          Grid.Column="0"
                                                          Style="{StaticResource DarkEntry}"
                                                          Text=""/>
                                                 <Button Grid.Column="2"
-                                                        Content="SAVE AS CROSSHAIR"
+                                                        Content="Save drawing"
                                                         Style="{StaticResource DarkBtn}"
                                                         Click="BuilderSaveTemplate_Click"/>
                                             </Grid>
@@ -814,38 +813,38 @@
 
                                 <StackPanel x:Name="GamesPanel" Margin="28,24,28,28" Visibility="Collapsed">
 
-                                    <TextBlock Text="GAMES"
-                                               FontFamily="{StaticResource BebasNeue}"
-                                               FontSize="38"
+                                    <TextBlock Text="Games"
+                                               FontFamily="{StaticResource HeadingFont}"
+                                               FontSize="26"
                                                Foreground="#f5f5f5"
                                                Margin="0,0,0,2"/>
-                                    <TextBlock Text="Auto-load a profile when a game takes focus"
-                                               FontFamily="{StaticResource IBMPlexMono}"
-                                               FontSize="10"
-                                               Foreground="#787878"
+                                    <TextBlock Text="Use a different crosshair for each game"
+                                               FontFamily="{StaticResource BodyFont}"
+                                               FontSize="13"
+                                               Foreground="#a7b1c0"
                                                Margin="0,0,0,18"/>
-                                    <Rectangle Height="1" Fill="#1e1e1e" Margin="0,0,0,18"/>
+                                    <Rectangle Height="1" Fill="#323d4d" Margin="0,0,0,18"/>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
-                                            <TextBlock Text="AUTO-SWITCH"
-                                                       FontFamily="{StaticResource BebasNeue}"
-                                                       FontSize="18"
+                                            <TextBlock Text="Automatic switching"
+                                                       FontFamily="{StaticResource HeadingFont}"
+                                                       FontSize="16"
                                                        Foreground="#f5f5f5"
                                                        Margin="0,0,0,14"/>
 
-                                            <Border BorderBrush="#1e1e1e" BorderThickness="0,0,0,1"
+                                            <Border BorderBrush="#323d4d" BorderThickness="0,0,0,1"
                                                     Margin="0,0,0,14" Padding="0,0,0,14">
                                                 <Grid>
                                                     <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="ENABLE AUTO-SWITCH"
-                                                                   FontFamily="{StaticResource IBMPlexMono}"
-                                                                   FontSize="9" FontWeight="Bold"
+                                                        <TextBlock Text="Switch crosshair when I open a game"
+                                                                   FontFamily="{StaticResource BodyFont}"
+                                                                   FontSize="13" FontWeight="SemiBold"
                                                                    Foreground="#f5f5f5"/>
-                                                        <TextBlock Text="Watch the focused window and load the mapped profile"
-                                                                   FontFamily="{StaticResource IBMPlexMono}"
-                                                                   FontSize="9" Foreground="#787878"
+                                                        <TextBlock Text="Uses the profile you pick for each game below"
+                                                                   FontFamily="{StaticResource BodyFont}"
+                                                                   FontSize="12" Foreground="#a7b1c0"
                                                                    Margin="0,3,0,0"/>
                                                     </StackPanel>
                                                     <ToggleButton x:Name="AutoSwitchToggle"
@@ -859,13 +858,13 @@
 
                                             <Grid>
                                                 <StackPanel VerticalAlignment="Center">
-                                                    <TextBlock Text="AUTO-REVERT"
-                                                               FontFamily="{StaticResource IBMPlexMono}"
-                                                               FontSize="9" FontWeight="Bold"
+                                                    <TextBlock Text="Switch back when I leave the game"
+                                                               FontFamily="{StaticResource BodyFont}"
+                                                               FontSize="13" FontWeight="SemiBold"
                                                                Foreground="#f5f5f5"/>
-                                                    <TextBlock Text="Restore your previous profile when no game is focused"
-                                                               FontFamily="{StaticResource IBMPlexMono}"
-                                                               FontSize="9" Foreground="#787878"
+                                                    <TextBlock Text="Goes back to the profile you had before"
+                                                               FontFamily="{StaticResource BodyFont}"
+                                                               FontSize="12" Foreground="#a7b1c0"
                                                                Margin="0,3,0,0"/>
                                                 </StackPanel>
                                                 <ToggleButton x:Name="AutoRevertToggle"
@@ -878,43 +877,43 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
                                             <Grid Margin="0,0,0,4">
-                                                <TextBlock Text="GAME PROFILES"
-                                                           FontFamily="{StaticResource BebasNeue}"
-                                                           FontSize="18"
+                                                <TextBlock Text="Your games"
+                                                           FontFamily="{StaticResource HeadingFont}"
+                                                           FontSize="16"
                                                            Foreground="#f5f5f5"
                                                            VerticalAlignment="Center"/>
-                                                <Button Content="RELOAD"
+                                                <Button Content="Reload"
                                                         Style="{StaticResource DarkBtn}"
                                                         HorizontalAlignment="Right"
                                                         Width="70"
                                                         Click="ReloadGames_Click"/>
                                             </Grid>
-                                            <TextBlock Text="Click a game's profile button to cycle through your saved configs (OFF = ignore)"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9"
-                                                       Foreground="#787878"
+                                            <TextBlock Text="Save a profile first, then click a game's button to step through your profiles"
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12"
+                                                       Foreground="#a7b1c0"
                                                        Margin="0,0,0,14"
                                                        TextWrapping="Wrap"/>
                                             <StackPanel x:Name="GamesListPanel"/>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
-                                            <TextBlock Text="CUSTOM GAME"
-                                                       FontFamily="{StaticResource BebasNeue}"
-                                                       FontSize="18"
+                                            <TextBlock Text="Add another game"
+                                                       FontFamily="{StaticResource HeadingFont}"
+                                                       FontSize="16"
                                                        Foreground="#f5f5f5"
                                                        Margin="0,0,0,4"/>
-                                            <TextBlock Text="Add any game by its process name, e.g. EscapeFromTarkov.exe"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9"
-                                                       Foreground="#787878"
+                                            <TextBlock Text="Type the name of the game's .exe file, for example EscapeFromTarkov.exe"
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12"
+                                                       Foreground="#a7b1c0"
                                                        Margin="0,0,0,14"/>
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
@@ -927,7 +926,7 @@
                                                          Style="{StaticResource DarkEntry}"
                                                          Text=""/>
                                                 <Button Grid.Column="2"
-                                                        Content="ADD"
+                                                        Content="Add"
                                                         Style="{StaticResource DarkBtn}"
                                                         Click="AddCustomGame_Click"/>
                                             </Grid>
@@ -938,53 +937,120 @@
 
                                 <StackPanel x:Name="KeybindsPanel" Margin="28,24,28,28" Visibility="Collapsed">
 
-                                    <TextBlock Text="KEYBINDS"
-                                               FontFamily="{StaticResource BebasNeue}"
-                                               FontSize="38"
+                                    <TextBlock Text="Shortcuts"
+                                               FontFamily="{StaticResource HeadingFont}"
+                                               FontSize="26"
                                                Foreground="#f5f5f5"
                                                Margin="0,0,0,2"/>
-                                    <TextBlock Text="Bind crosshairs to keys — press a key to switch instantly"
-                                               FontFamily="{StaticResource IBMPlexMono}"
-                                               FontSize="10"
-                                               Foreground="#787878"
+                                    <TextBlock Text="Control CrosshairY without leaving your game"
+                                               FontFamily="{StaticResource BodyFont}"
+                                               FontSize="13"
+                                               Foreground="#a7b1c0"
                                                Margin="0,0,0,18"
                                                TextWrapping="Wrap"/>
-                                    <Rectangle Height="1" Fill="#1e1e1e" Margin="0,0,0,18"/>
+                                    <Rectangle Height="1" Fill="#323d4d" Margin="0,0,0,18"/>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
-                                            <TextBlock Text="BIND CROSSHAIR"
-                                                       FontFamily="{StaticResource BebasNeue}"
-                                                       FontSize="18"
+                                            <TextBlock Text="Main shortcuts"
+                                                       FontFamily="{StaticResource HeadingFont}"
+                                                       FontSize="16"
                                                        Foreground="#f5f5f5"
                                                        Margin="0,0,0,4"/>
-                                            <TextBlock Text="Set up a crosshair in the Crosshairs or Builder tab, then press BIND and hit any key. That key will switch to your current crosshair on press."
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9"
-                                                       Foreground="#787878"
+                                            <TextBlock Text="Click a button, then press the key you want. Press Esc to remove a shortcut."
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12" Foreground="#a7b1c0"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,0,0,14"/>
+                                            <TextBlock Text="Show / hide crosshair"
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12" Foreground="#a7b1c0"
+                                                       Margin="0,0,0,0"/>
+                                            <TextBlock Text="The one you'll use most"
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12" Foreground="#a7b1c0"
+                                                       Margin="0,3,0,8"/>
+                                            <Button x:Name="ToggleKeyBtn"
+                                                    Style="{StaticResource DarkBtn}"
+                                                    HorizontalAlignment="Stretch"
+                                                    Click="ToggleKeyBtn_Click"/>
+
+                                            <TextBlock Text="Next profile"
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12" Foreground="#a7b1c0"
+                                                       Margin="0,14,0,0"/>
+                                            <TextBlock Text="Steps through your saved profiles"
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12" Foreground="#a7b1c0"
+                                                       Margin="0,3,0,8"/>
+                                            <Button x:Name="CycleKeyBtn"
+                                                    Style="{StaticResource DarkBtn}"
+                                                    HorizontalAlignment="Stretch"
+                                                    Click="CycleKeyBtn_Click"/>
+
+                                            <TextBlock Text="Follow my mouse on / off"
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12" Foreground="#a7b1c0"
+                                                       Margin="0,14,0,0"/>
+                                            <TextBlock Text="Turns your mouse pointer into the crosshair"
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12" Foreground="#a7b1c0"
+                                                       Margin="0,3,0,8"/>
+                                            <Button x:Name="FollowKeyBtn"
+                                                    Style="{StaticResource DarkBtn}"
+                                                    HorizontalAlignment="Stretch"
+                                                    Click="FollowKeyBtn_Click"/>
+
+                                            <TextBlock Text="Hide from screen capture"
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12" Foreground="#a7b1c0"
+                                                       Margin="0,14,0,0"/>
+                                            <TextBlock Text="Keeps the crosshair out of your own recordings and streams"
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12" Foreground="#a7b1c0"
+                                                       Margin="0,3,0,8"/>
+                                            <Button x:Name="ProofKeyBtn"
+                                                    Style="{StaticResource DarkBtn}"
+                                                    HorizontalAlignment="Stretch"
+                                                    Click="ProofKeyBtn_Click"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
+                                        <StackPanel Margin="18,16,18,18">
+                                            <TextBlock Text="Switch crosshair with a key"
+                                                       FontFamily="{StaticResource HeadingFont}"
+                                                       FontSize="16"
+                                                       Foreground="#f5f5f5"
+                                                       Margin="0,0,0,4"/>
+                                            <TextBlock Text="Choose a crosshair first, then click the button and press a key. That key will always bring this crosshair back."
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12"
+                                                       Foreground="#a7b1c0"
                                                        TextWrapping="Wrap"
                                                        Margin="0,0,0,14"/>
                                             <Button x:Name="BindSlotBtn"
-                                                    Content="BIND CURRENT CROSSHAIR"
+                                                    Content="Set a key for this crosshair"
                                                     Style="{StaticResource DarkBtn}"
                                                     HorizontalAlignment="Stretch"
                                                     Click="BindSlot_Click"/>
                                         </StackPanel>
                                     </Border>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
-                                            <TextBlock Text="BOUND CROSSHAIRS"
-                                                       FontFamily="{StaticResource BebasNeue}"
-                                                       FontSize="18"
+                                            <TextBlock Text="Crosshair keys"
+                                                       FontFamily="{StaticResource HeadingFont}"
+                                                       FontSize="16"
                                                        Foreground="#f5f5f5"
                                                        Margin="0,0,0,14"/>
-                                            <TextBlock Text="Press a bound key at any time to switch. Click × to remove a binding."
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9"
-                                                       Foreground="#787878"
+                                            <TextBlock Text="Press the key at any time to switch. Click × to remove it."
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12"
+                                                       Foreground="#a7b1c0"
                                                        TextWrapping="Wrap"
                                                        Margin="0,0,0,14"/>
                                             <StackPanel x:Name="SlotListPanel"/>
@@ -995,88 +1061,37 @@
 
                                 <StackPanel x:Name="SettingsPanel" Margin="28,24,28,28" Visibility="Collapsed">
 
-                                    <TextBlock Text="SETTINGS"
-                                               FontFamily="{StaticResource BebasNeue}"
-                                               FontSize="38"
+                                    <TextBlock Text="Settings"
+                                               FontFamily="{StaticResource HeadingFont}"
+                                               FontSize="26"
                                                Foreground="#f5f5f5"
                                                Margin="0,0,0,2"/>
-                                    <TextBlock Text="General configuration"
-                                               FontFamily="{StaticResource IBMPlexMono}"
-                                               FontSize="10"
-                                               Foreground="#787878"
+                                    <TextBlock Text="Screen, start-up and updates"
+                                               FontFamily="{StaticResource BodyFont}"
+                                               FontSize="13"
+                                               Foreground="#a7b1c0"
                                                Margin="0,0,0,18"/>
-                                    <Rectangle Height="1" Fill="#1e1e1e" Margin="0,0,0,18"/>
+                                    <Rectangle Height="1" Fill="#323d4d" Margin="0,0,0,18"/>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
-                                            <TextBlock Text="GENERAL"
-                                                       FontFamily="{StaticResource BebasNeue}"
-                                                       FontSize="18"
+                                            <TextBlock Text="General"
+                                                       FontFamily="{StaticResource HeadingFont}"
+                                                       FontSize="16"
                                                        Foreground="#f5f5f5"
                                                        Margin="0,0,0,14"/>
-                                            <TextBlock Text="PROOF WINDOW KEY"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9" Foreground="#787878"/>
-                                            <TextBlock Text="Hides the window from screen capture software"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9" Foreground="#787878"
-                                                       Margin="0,3,0,8"/>
-                                            <Button x:Name="ProofKeyBtn"
-                                                    Style="{StaticResource DarkBtn}"
-                                                    HorizontalAlignment="Stretch"
-                                                    Click="ProofKeyBtn_Click"/>
-
-                                            <TextBlock Text="PROFILE CYCLE KEY"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9" Foreground="#787878"
-                                                       Margin="0,14,0,0"/>
-                                            <TextBlock Text="Cycle through saved profiles without opening the UI"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9" Foreground="#787878"
-                                                       Margin="0,3,0,8"/>
-                                            <Button x:Name="CycleKeyBtn"
-                                                    Style="{StaticResource DarkBtn}"
-                                                    HorizontalAlignment="Stretch"
-                                                    Click="CycleKeyBtn_Click"/>
-
-                                            <TextBlock Text="TOGGLE OVERLAY KEY"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9" Foreground="#787878"
-                                                       Margin="0,14,0,0"/>
-                                            <TextBlock Text="Show or hide the crosshair instantly"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9" Foreground="#787878"
-                                                       Margin="0,3,0,8"/>
-                                            <Button x:Name="ToggleKeyBtn"
-                                                    Style="{StaticResource DarkBtn}"
-                                                    HorizontalAlignment="Stretch"
-                                                    Click="ToggleKeyBtn_Click"/>
-
-                                            <TextBlock Text="TOGGLE FOLLOW KEY"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9" Foreground="#787878"
-                                                       Margin="0,14,0,0"/>
-                                            <TextBlock Text="Switch cursor-follow mode on or off without opening the UI"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9" Foreground="#787878"
-                                                       Margin="0,3,0,8"/>
-                                            <Button x:Name="FollowKeyBtn"
-                                                    Style="{StaticResource DarkBtn}"
-                                                    HorizontalAlignment="Stretch"
-                                                    Click="FollowKeyBtn_Click"/>
-
-                                            <Border BorderBrush="#1e1e1e" BorderThickness="0,1,0,0"
-                                                    Margin="0,16,0,0" Padding="0,14,0,0">
+                                            <Border BorderBrush="#323d4d" BorderThickness="0"
+                                                    Margin="0" Padding="0">
                                                 <Grid>
                                                     <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="UPDATE NOTIFICATIONS"
-                                                                   FontFamily="{StaticResource IBMPlexMono}"
-                                                                   FontSize="9" FontWeight="Bold"
+                                                        <TextBlock Text="Tell me about updates"
+                                                                   FontFamily="{StaticResource BodyFont}"
+                                                                   FontSize="13" FontWeight="SemiBold"
                                                                    Foreground="#f5f5f5"/>
-                                                        <TextBlock Text="Notify me on startup when a new release is available"
-                                                                   FontFamily="{StaticResource IBMPlexMono}"
-                                                                   FontSize="9" Foreground="#787878"
+                                                        <TextBlock Text="Checks GitHub for a new version when CrosshairY starts"
+                                                                   FontFamily="{StaticResource BodyFont}"
+                                                                   FontSize="12" Foreground="#a7b1c0"
                                                                    Margin="0,3,0,0"/>
                                                     </StackPanel>
                                                     <ToggleButton x:Name="UpdateNotifyToggle"
@@ -1088,17 +1103,17 @@
                                                 </Grid>
                                             </Border>
 
-                                            <Border BorderBrush="#1e1e1e" BorderThickness="0,1,0,0"
+                                            <Border BorderBrush="#323d4d" BorderThickness="0,1,0,0"
                                                     Margin="0,16,0,0" Padding="0,14,0,0">
                                                 <Grid>
                                                     <StackPanel VerticalAlignment="Center">
-                                                        <TextBlock Text="START WITH WINDOWS"
-                                                                   FontFamily="{StaticResource IBMPlexMono}"
-                                                                   FontSize="9" FontWeight="Bold"
+                                                        <TextBlock Text="Start with Windows"
+                                                                   FontFamily="{StaticResource BodyFont}"
+                                                                   FontSize="13" FontWeight="SemiBold"
                                                                    Foreground="#f5f5f5"/>
                                                         <TextBlock Text="Launch CrosshairY automatically when you sign in"
-                                                                   FontFamily="{StaticResource IBMPlexMono}"
-                                                                   FontSize="9" Foreground="#787878"
+                                                                   FontFamily="{StaticResource BodyFont}"
+                                                                   FontSize="12" Foreground="#a7b1c0"
                                                                    Margin="0,3,0,0"/>
                                                     </StackPanel>
                                                     <ToggleButton x:Name="StartupToggle"
@@ -1113,11 +1128,11 @@
                                             <Grid Margin="0,12,0,0">
                                                 <TextBlock x:Name="UpdateCheckStatus"
                                                            Text="Last checked: never"
-                                                           FontFamily="{StaticResource IBMPlexMono}"
-                                                           FontSize="9" Foreground="#787878"
+                                                           FontFamily="{StaticResource BodyFont}"
+                                                           FontSize="12" Foreground="#a7b1c0"
                                                            VerticalAlignment="Center"/>
                                                 <Button x:Name="UpdateCheckNowBtn"
-                                                        Content="CHECK NOW"
+                                                        Content="Check now"
                                                         Style="{StaticResource DarkBtn}"
                                                         HorizontalAlignment="Right"
                                                         Width="100"
@@ -1126,17 +1141,17 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
-                                            <TextBlock Text="DISPLAY"
-                                                       FontFamily="{StaticResource BebasNeue}"
-                                                       FontSize="18"
+                                            <TextBlock Text="Screen"
+                                                       FontFamily="{StaticResource HeadingFont}"
+                                                       FontSize="16"
                                                        Foreground="#f5f5f5"
                                                        Margin="0,0,0,4"/>
-                                            <TextBlock Text="Choose which monitor the crosshair appears on"
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9" Foreground="#787878"
+                                            <TextBlock Text="Choose which screen shows the crosshair"
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12" Foreground="#a7b1c0"
                                                        Margin="0,0,0,12"/>
                                             <StackPanel x:Name="MonitorPanel"/>
                                         </StackPanel>
@@ -1146,45 +1161,45 @@
 
                                 <StackPanel x:Name="SupportPanel" Margin="28,24,28,28" Visibility="Collapsed">
 
-                                    <TextBlock Text="SUPPORT"
-                                               FontFamily="{StaticResource BebasNeue}"
-                                               FontSize="38"
+                                    <TextBlock Text="About"
+                                               FontFamily="{StaticResource HeadingFont}"
+                                               FontSize="26"
                                                Foreground="#f5f5f5"
                                                Margin="0,0,0,2"/>
-                                    <TextBlock Text="If you enjoy CrosshairY, consider supporting the project"
-                                               FontFamily="{StaticResource IBMPlexMono}"
-                                               FontSize="10"
-                                               Foreground="#787878"
+                                    <TextBlock Text="A friendlier version of CrosshairY by inaktivernutzer (MIT licence)"
+                                               FontFamily="{StaticResource BodyFont}"
+                                               FontSize="13"
+                                               Foreground="#a7b1c0"
                                                Margin="0,0,0,18"/>
-                                    <Rectangle Height="1" Fill="#1e1e1e" Margin="0,0,0,18"/>
+                                    <Rectangle Height="1" Fill="#323d4d" Margin="0,0,0,18"/>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
-                                            <TextBlock Text="SOCIALS"
-                                                       FontFamily="{StaticResource BebasNeue}"
-                                                       FontSize="18"
+                                            <TextBlock Text="The original author"
+                                                       FontFamily="{StaticResource HeadingFont}"
+                                                       FontSize="16"
                                                        Foreground="#f5f5f5"
                                                        Margin="0,0,0,14"/>
-                                            <Button Content="TWITTER / X"
+                                            <Button Content="Twitter / x"
                                                     Style="{StaticResource DarkBtn}"
                                                     HorizontalAlignment="Stretch"
                                                     Margin="0,0,0,6"
                                                     Tag="https://x.com/julian_bzpass"
                                                     Click="SocialLink_Click"/>
-                                            <Button Content="INSTAGRAM"
+                                            <Button Content="Instagram"
                                                     Style="{StaticResource DarkBtn}"
                                                     HorizontalAlignment="Stretch"
                                                     Margin="0,0,0,6"
                                                     Tag="https://www.instagram.com/jxlian.ceisa/"
                                                     Click="SocialLink_Click"/>
-                                            <Button Content="YOUTUBE"
+                                            <Button Content="Youtube"
                                                     Style="{StaticResource DarkBtn}"
                                                     HorizontalAlignment="Stretch"
                                                     Margin="0,0,0,6"
                                                     Tag="https://www.youtube.com/@clientreviewer"
                                                     Click="SocialLink_Click"/>
-                                            <Button Content="DISCORD"
+                                            <Button Content="Discord"
                                                     Style="{StaticResource DarkBtn}"
                                                     HorizontalAlignment="Stretch"
                                                     Tag="https://discord.gg/tvJpwkyBmN"
@@ -1192,26 +1207,26 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <Border BorderBrush="#1e1e1e" BorderThickness="1"
-                                            Background="#0f0f0f" Margin="0,0,0,10">
+                                    <Border BorderBrush="#323d4d" BorderThickness="1" CornerRadius="10"
+                                            Background="#1a2029" Margin="0,0,0,10">
                                         <StackPanel Margin="18,16,18,18">
-                                            <TextBlock Text="DONATE"
-                                                       FontFamily="{StaticResource BebasNeue}"
-                                                       FontSize="18"
+                                            <TextBlock Text="Links from the original author"
+                                                       FontFamily="{StaticResource HeadingFont}"
+                                                       FontSize="16"
                                                        Foreground="#f5f5f5"
                                                        Margin="0,0,0,4"/>
-                                            <TextBlock Text="CrosshairY is free. Any support is appreciated."
-                                                       FontFamily="{StaticResource IBMPlexMono}"
-                                                       FontSize="9"
-                                                       Foreground="#787878"
+                                            <TextBlock Text="CrosshairY is free."
+                                                       FontFamily="{StaticResource BodyFont}"
+                                                       FontSize="12"
+                                                       Foreground="#a7b1c0"
                                                        Margin="0,0,0,14"/>
-                                            <Button Content="SUPPORT CUTE PETS"
+                                            <Button Content="Support cute pets"
                                                     Style="{StaticResource DarkBtn}"
                                                     HorizontalAlignment="Stretch"
                                                     Margin="0,0,0,6"
                                                     Tag="https://petcolove.org/"
                                                     Click="SocialLink_Click"/>
-                                            <Button Content="CHECKOUT THIS PROJECT"
+                                            <Button Content="Checkout this project"
                                                     Style="{StaticResource DarkBtn}"
                                                     HorizontalAlignment="Stretch"
                                                     Tag="https://discord.gg/BcVjpCxNqC"
@@ -1236,8 +1251,8 @@
                     HorizontalAlignment="Right"
                     Margin="0,0,18,18"
                     Width="290"
-                    Background="#0f0f0f"
-                    BorderBrush="#1e1e1e"
+                    Background="#1a2029"
+                    BorderBrush="#323d4d"
                     BorderThickness="1"
                     RenderTransformOrigin="0.5,0.5">
                 <Border.RenderTransform>
@@ -1245,9 +1260,9 @@
                 </Border.RenderTransform>
                 <StackPanel Margin="16,12,12,14">
                     <Grid Margin="0,0,0,6">
-                        <TextBlock Text="UPDATE AVAILABLE"
-                                   FontFamily="{StaticResource BebasNeue}"
-                                   FontSize="17"
+                        <TextBlock Text="Update available"
+                                   FontFamily="{StaticResource HeadingFont}"
+                                   FontSize="16"
                                    Foreground="#f5f5f5"
                                    VerticalAlignment="Center"/>
                         <Button x:Name="UpdateDismissBtn"
@@ -1258,53 +1273,17 @@
                                 Click="UpdateDismiss_Click"/>
                     </Grid>
                     <TextBlock x:Name="UpdateToastText"
-                               Text="A new version is ready to install."
-                               FontFamily="{StaticResource IBMPlexMono}"
-                               FontSize="9"
-                               Foreground="#787878"
+                               Text="A new version is available."
+                               FontFamily="{StaticResource BodyFont}"
+                               FontSize="12"
+                               Foreground="#a7b1c0"
                                TextWrapping="Wrap"
                                Margin="0,0,0,12"/>
                     <Button x:Name="UpdateDownloadBtn"
-                            Content="DOWNLOAD &amp; INSTALL"
+                            Content="Open download page"
                             Style="{StaticResource DarkBtn}"
                             HorizontalAlignment="Stretch"
                             Click="UpdateDownload_Click"/>
-                </StackPanel>
-            </Border>
-
-            <Border x:Name="GoodbyeOverlay"
-                    Panel.ZIndex="100"
-                    Visibility="Collapsed"
-                    Opacity="0"
-                    Background="#080808">
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
-                            Margin="20,0,0,0">
-                    <TextBlock x:Name="GoodbyeText"
-                               Text="GOODBYE."
-                               FontFamily="{StaticResource BebasNeue}"
-                               FontSize="96"
-                               Foreground="#f5f5f5"
-                               HorizontalAlignment="Center"
-                               Opacity="0"
-                               RenderTransformOrigin="0.5,0.5">
-                        <TextBlock.RenderTransform>
-                            <ScaleTransform/>
-                        </TextBlock.RenderTransform>
-                    </TextBlock>
-                    <Rectangle x:Name="GoodbyeLine"
-                               Height="1" Width="0"
-                               HorizontalAlignment="Center"
-                               Margin="0,14,0,0"
-                               Fill="#f5f5f5"
-                               Opacity="0.25"/>
-                    <TextBlock x:Name="GoodbyeSubText"
-                               Text="See you next time."
-                               FontFamily="{StaticResource IBMPlexMono}"
-                               FontSize="11"
-                               Foreground="#787878"
-                               HorizontalAlignment="Center"
-                               Margin="0,14,0,0"
-                               Opacity="0"/>
                 </StackPanel>
             </Border>
 

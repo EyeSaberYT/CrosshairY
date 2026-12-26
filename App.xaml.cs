@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -20,8 +21,34 @@ public partial class App : System.Windows.Application
 
     private static MainWindow? MainWin => Current.MainWindow as MainWindow;
 
+    // The installer looks for this name to know whether CrosshairY is running.
+    private const string RunningName = "CrosshairYRunning";
+    private static System.Threading.Mutex? _running;
+    private static System.Threading.EventWaitHandle? _showRequest;
+
+    /// <summary>False if CrosshairY is already open, after asking that copy to show itself.</summary>
+    private bool ClaimSingleInstance()
+    {
+        _showRequest = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, "CrosshairYShowWindow");
+        _running     = new System.Threading.Mutex(false, RunningName, out bool first);
+        if (!first)
+        {
+            _showRequest.Set();
+            return false;
+        }
+        System.Threading.ThreadPool.RegisterWaitForSingleObject(_showRequest,
+            (_, _) => Dispatcher.BeginInvoke(ShowMainWindow), null, -1, executeOnlyOnce: false);
+        return true;
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (!ClaimSingleInstance())
+        {
+            Shutdown(0);
+            return;
+        }
+
         CursorReplacer.ForceRestore();
 
         DispatcherUnhandledException += (_, args) =>
@@ -51,6 +78,19 @@ public partial class App : System.Windows.Application
         base.OnStartup(e);
 
         BuildTrayIcon();
+
+        var window = new MainWindow();
+        MainWindow = window;
+        window.Start();
+        if (!e.Args.Contains("--hidden")) window.Show();
+    }
+
+    internal void TellStillRunning()
+    {
+        if (_tray == null || MainWin?.ShouldShowTrayTip() != true) return;
+        _tray.ShowBalloonTip(8000, "CrosshairY is still running",
+            "Your crosshair stays on. Double-click this icon to change it, or right-click it to quit.",
+            System.Windows.Forms.ToolTipIcon.Info);
     }
 
     private void BuildTrayIcon()
@@ -88,16 +128,16 @@ public partial class App : System.Windows.Application
 
     private System.Windows.Forms.ContextMenuStrip BuildTrayMenu()
     {
-        var bgDeep   = System.Drawing.ColorTranslator.FromHtml("#080808");
-        var bgBtn    = System.Drawing.ColorTranslator.FromHtml("#141414");
-        var bgHover  = System.Drawing.ColorTranslator.FromHtml("#1e1e1e");
+        var bgDeep   = System.Drawing.ColorTranslator.FromHtml("#1a2029");
+        var bgBtn    = System.Drawing.ColorTranslator.FromHtml("#242c38");
+        var bgHover  = System.Drawing.ColorTranslator.FromHtml("#323d4d");
         var white    = System.Drawing.ColorTranslator.FromHtml("#f5f5f5");
-        var muted    = System.Drawing.ColorTranslator.FromHtml("#5a5a5a");
-        var red      = System.Drawing.ColorTranslator.FromHtml("#aa2020");
-        var redHover = System.Drawing.ColorTranslator.FromHtml("#cc2828");
+        var muted    = System.Drawing.ColorTranslator.FromHtml("#a7b1c0");
+        var red      = System.Drawing.ColorTranslator.FromHtml("#ff7b72");
+        var redHover = System.Drawing.ColorTranslator.FromHtml("#ff9c95");
 
-        _menuFont     = new System.Drawing.Font("Courier New", 8.5f, System.Drawing.FontStyle.Regular);
-        _menuFontBold = new System.Drawing.Font("Courier New", 8.5f, System.Drawing.FontStyle.Bold);
+        _menuFont     = new System.Drawing.Font("Segoe UI", 9.5f, System.Drawing.FontStyle.Regular);
+        _menuFontBold = new System.Drawing.Font("Segoe UI", 9.5f, System.Drawing.FontStyle.Bold);
         _menuRenderer = new TrayMenuRenderer(bgDeep, bgBtn, bgHover, white, muted);
 
         var strip = new System.Windows.Forms.ContextMenuStrip
@@ -111,42 +151,42 @@ public partial class App : System.Windows.Application
             Renderer        = _menuRenderer
         };
 
-        var itemOpen = new System.Windows.Forms.ToolStripMenuItem("OPEN")
+        var itemOpen = new System.Windows.Forms.ToolStripMenuItem("Open CrosshairY")
         {
             Font      = _menuFontBold,
             ForeColor = white
         };
         itemOpen.Click += (_, _) => ShowMainWindow();
 
-        _itemOverlay = new System.Windows.Forms.ToolStripMenuItem("OVERLAY")
+        _itemOverlay = new System.Windows.Forms.ToolStripMenuItem("Show crosshair")
         {
             Font      = _menuFont,
             ForeColor = white
         };
         _itemOverlay.Click += (_, _) => Dispatcher.Invoke(() => MainWin?.TrayToggleOverlay());
 
-        _itemFollow = new System.Windows.Forms.ToolStripMenuItem("FOLLOW CURSOR")
+        _itemFollow = new System.Windows.Forms.ToolStripMenuItem("Follow my mouse")
         {
             Font      = _menuFont,
             ForeColor = white
         };
         _itemFollow.Click += (_, _) => Dispatcher.Invoke(() => MainWin?.TrayToggleFollow());
 
-        _itemProof = new System.Windows.Forms.ToolStripMenuItem("PROOF MODE")
+        _itemProof = new System.Windows.Forms.ToolStripMenuItem("Hide from screen capture")
         {
             Font      = _menuFont,
             ForeColor = white
         };
         _itemProof.Click += (_, _) => Dispatcher.Invoke(() => MainWin?.TrayToggleProof());
 
-        _itemProfiles = new System.Windows.Forms.ToolStripMenuItem("PROFILES")
+        _itemProfiles = new System.Windows.Forms.ToolStripMenuItem("Profiles")
         {
             Font      = _menuFont,
             ForeColor = white
         };
         StyleDropDown(_itemProfiles.DropDown, bgDeep);
 
-        var itemExit = new System.Windows.Forms.ToolStripMenuItem("EXIT")
+        var itemExit = new System.Windows.Forms.ToolStripMenuItem("Quit")
         {
             Font      = _menuFontBold,
             ForeColor = red
@@ -159,7 +199,7 @@ public partial class App : System.Windows.Application
             _tray.Dispose();
             Dispatcher.Invoke(() =>
             {
-                if (Current.MainWindow is MainWindow mw) mw.PrepareForExit();
+                if (Current.MainWindow is MainWindow mw) { mw.SaveCurrent(); mw.PrepareForExit(); }
                 Shutdown(0);
             });
         };
@@ -192,14 +232,14 @@ public partial class App : System.Windows.Application
     {
         var mw    = MainWin;
         var white = System.Drawing.ColorTranslator.FromHtml("#f5f5f5");
-        var muted = System.Drawing.ColorTranslator.FromHtml("#5a5a5a");
+        var muted = System.Drawing.ColorTranslator.FromHtml("#a7b1c0");
 
         if (_itemOverlay != null)
-            _itemOverlay.Text = "OVERLAY        " + (mw?.TrayOverlayOn == true ? "ON" : "OFF");
+            _itemOverlay.Text = mw?.TrayOverlayOn == true ? "Hide crosshair" : "Show crosshair";
         if (_itemFollow != null)
-            _itemFollow.Text = "FOLLOW CURSOR  " + (mw?.TrayFollowOn == true ? "ON" : "OFF");
+            _itemFollow.Text = "Follow my mouse: " + (mw?.TrayFollowOn == true ? "on" : "off");
         if (_itemProof != null)
-            _itemProof.Text = "PROOF MODE     " + (mw?.TrayProofOn == true ? "ON" : "OFF");
+            _itemProof.Text = "Hide from screen capture: " + (mw?.TrayProofOn == true ? "on" : "off");
 
         if (_itemProfiles == null) return;
 
@@ -208,7 +248,7 @@ public partial class App : System.Windows.Application
 
         if (profiles == null || profiles.Count == 0)
         {
-            var none = new System.Windows.Forms.ToolStripMenuItem("no configs saved")
+            var none = new System.Windows.Forms.ToolStripMenuItem("Nothing saved yet")
             {
                 Font      = _menuFont,
                 ForeColor = muted,
@@ -248,6 +288,7 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        MainWin?.SaveCurrent();
         CursorReplacer.Restore();
         if (_tray != null)
         {
@@ -291,7 +332,7 @@ internal class TrayMenuRenderer : System.Windows.Forms.ToolStripProfessionalRend
         if (item is System.Windows.Forms.ToolStripSeparator)
         {
             g.Clear(_bg);
-            using var pen = new System.Drawing.Pen(System.Drawing.ColorTranslator.FromHtml("#1e1e1e"));
+            using var pen = new System.Drawing.Pen(System.Drawing.ColorTranslator.FromHtml("#323d4d"));
             int mid = rect.Height / 2;
             g.DrawLine(pen, 6, mid, rect.Width - 6, mid);
             return;
@@ -310,7 +351,7 @@ internal class TrayMenuRenderer : System.Windows.Forms.ToolStripProfessionalRend
         var g    = e.Graphics;
         var rect = new System.Drawing.Rectangle(System.Drawing.Point.Empty, e.Item.Size);
         g.Clear(_bg);
-        using var pen = new System.Drawing.Pen(System.Drawing.ColorTranslator.FromHtml("#1e1e1e"));
+        using var pen = new System.Drawing.Pen(System.Drawing.ColorTranslator.FromHtml("#323d4d"));
         int mid = rect.Height / 2;
         g.DrawLine(pen, 6, mid, rect.Width - 6, mid);
     }
@@ -323,7 +364,7 @@ internal class TrayMenuRenderer : System.Windows.Forms.ToolStripProfessionalRend
 
     protected override void OnRenderToolStripBorder(System.Windows.Forms.ToolStripRenderEventArgs e)
     {
-        using var pen = new System.Drawing.Pen(System.Drawing.ColorTranslator.FromHtml("#1e1e1e"));
+        using var pen = new System.Drawing.Pen(System.Drawing.ColorTranslator.FromHtml("#323d4d"));
         var rect = new System.Drawing.Rectangle(0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1);
         e.Graphics.DrawRectangle(pen, rect);
     }
@@ -347,7 +388,7 @@ internal class TrayMenuColorTable : System.Windows.Forms.ProfessionalColorTable
 
     public override System.Drawing.Color MenuItemSelected        => _bgHover;
     public override System.Drawing.Color MenuItemBorder          => _bgHover;
-    public override System.Drawing.Color MenuBorder              => System.Drawing.ColorTranslator.FromHtml("#1e1e1e");
+    public override System.Drawing.Color MenuBorder              => System.Drawing.ColorTranslator.FromHtml("#323d4d");
     public override System.Drawing.Color ToolStripDropDownBackground => _bg;
     public override System.Drawing.Color ImageMarginGradientBegin => _bg;
     public override System.Drawing.Color ImageMarginGradientMiddle => _bg;
@@ -356,6 +397,6 @@ internal class TrayMenuColorTable : System.Windows.Forms.ProfessionalColorTable
     public override System.Drawing.Color MenuItemSelectedGradientEnd   => _bgHover;
     public override System.Drawing.Color MenuItemPressedGradientBegin  => _bgBtn;
     public override System.Drawing.Color MenuItemPressedGradientEnd    => _bgBtn;
-    public override System.Drawing.Color SeparatorDark  => System.Drawing.ColorTranslator.FromHtml("#1e1e1e");
-    public override System.Drawing.Color SeparatorLight => System.Drawing.ColorTranslator.FromHtml("#1e1e1e");
+    public override System.Drawing.Color SeparatorDark  => System.Drawing.ColorTranslator.FromHtml("#323d4d");
+    public override System.Drawing.Color SeparatorLight => System.Drawing.ColorTranslator.FromHtml("#323d4d");
 }

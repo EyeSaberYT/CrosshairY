@@ -2,13 +2,15 @@ namespace CrosshairY;
 
 public class AppState
 {
-    public string ProofKey  { get; set; } = "h";
+    public string ProofKey  { get; set; } = "";
     public string CycleKey  { get; set; } = "";
-    public string ToggleKey { get; set; } = "";
+    public string ToggleKey { get; set; } = "Key.f8";
     public string FollowKey { get; set; } = "";
 
     public bool   UpdateNotifications { get; set; } = true;
     public string LastUpdateCheck     { get; set; } = "";
+
+    public bool TrayTipShown { get; set; } = false;
 
     public bool CaptureHidden { get; set; } = false;
 

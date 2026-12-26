@@ -395,6 +395,39 @@ public partial class CrosshairOverlay : Window
         }
     }
 
+    /// <summary>Draw the current crosshair, at its real size, in the middle of a canvas.</summary>
+    public static void DrawPreview(Canvas canvas, AppState s, string imagePath)
+    {
+        canvas.Children.Clear();
+        canvas.Opacity = s.CrOpacity / 100.0;
+        double cx = canvas.Width / 2.0, cy = canvas.Height / 2.0, scale = s.CrSize / 100.0;
+
+        if (s.CrTemplate == "custom")
+        {
+            if (s.CrBuilderSize > 0) DrawCustomInto(canvas, s.CrCustomPixels, s.CrBuilderSize, scale, cx, cy);
+        }
+        else if (s.CrTemplate == "image")
+        {
+            if (!System.IO.File.Exists(imagePath)) return;
+            try
+            {
+                var bi  = LoadBitmap(imagePath);
+                var img = new System.Windows.Controls.Image
+                {
+                    Source = bi, Width = bi.PixelWidth * scale, Height = bi.PixelHeight * scale, Stretch = Stretch.Fill
+                };
+                Canvas.SetLeft(img, cx - img.Width / 2.0);
+                Canvas.SetTop(img, cy - img.Height / 2.0);
+                canvas.Children.Add(img);
+            }
+            catch { }
+        }
+        else if (!string.IsNullOrEmpty(s.CrTemplate))
+        {
+            CrDraw.Draw(canvas, cx, cy, scale, s.CrColor, s.CrOutline, s.CrOutlineSize, s.CrTemplate, s.CrGap);
+        }
+    }
+
     private static System.Drawing.Bitmap RenderCursorBitmap(Action<Canvas> draw, int opacity)
     {
         int n = CursorSize;
