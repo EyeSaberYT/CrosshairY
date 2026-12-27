@@ -8,7 +8,7 @@ This is a friendlier version of [inaktivernutzer/CrosshairY](https://github.com/
 
 ## Using it
 
-1. Run `CrosshairY-Setup-1.1.0.exe`. It doesn't need administrator rights, and you don't need to install .NET.
+1. There's no ready-made download yet, so [build the installer](#build-it-yourself) and run `CrosshairY-Setup-1.1.0.exe`. It doesn't need administrator rights, and you don't need to install .NET.
 2. Open CrosshairY and click a crosshair. It appears on your screen straight away.
 3. Close the window and start your game. The crosshair stays on.
 
